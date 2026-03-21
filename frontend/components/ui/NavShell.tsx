@@ -11,14 +11,6 @@ const navGroups = [
       { href: "/dashboard", label: "Dashboard" },
       { href: "/alerts", label: "Alert Queue" },
       { href: "/transactions", label: "Transactions" },
-    ],
-
-  },
-  {
-    title: "Intelligence",
-    items: [
-      { href: "/baselines/banks", label: "Bank Baseline" },
-      { href: "/baselines/upi", label: "UPI Baseline" },
       { href: "/model", label: "Model Statistics" },
     ],
   },

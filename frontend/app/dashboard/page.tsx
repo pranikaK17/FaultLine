@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useEffect, useState } from "react";
 import RiskDistribution from "@/components/charts/RiskDistribution";
 import { useAlerts } from "@/hooks/useAlerts";
 import { useWebSocket } from "@/hooks/useWebSocket";
@@ -40,13 +40,14 @@ export default function DashboardPage() {
     queryFn: () => getTransactions({ page: 1, page_size: 200 }),
   });
 
-  const stream = useMemo(() => {
-    if (!lastMessage) return FALLBACK_STREAM;
+  const [stream, setStream] = useState<StreamItem[]>(FALLBACK_STREAM);
+  useEffect(() => {
+    if (!lastMessage) return;
     try {
       const parsed = JSON.parse(lastMessage) as StreamItem;
-      return [parsed, ...FALLBACK_STREAM].slice(0, 12);
+      setStream((prev) => [parsed, ...prev].slice(0, 50));
     } catch {
-      return FALLBACK_STREAM;
+      // ignore
     }
   }, [lastMessage]);
 
@@ -118,25 +119,27 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      <section className="card" style={{ marginTop: "0.75rem" }}>
+      <section className="card" style={{ marginTop: "0.75rem", display: 'flex', flexDirection: 'column' }}>
         <div className="section-title">Live Transaction Stream</div>
-        <div className="muted">The latest 10-15 transactions are displayed first</div>
-        {stream.map((row) => (
-          <div className="queue-row" key={row.tx_id + row.time}>
-            <div>
-              <div style={{ fontWeight: 700 }}>{row.tx_id}</div>
-              <div className="muted">
-                {formatRupees(row.amount)} · {row.type} · {row.time}
+        <div className="muted" style={{ marginBottom: "0.75rem" }}>Scroll to view up to 50 recent live transactions</div>
+        <div style={{ maxHeight: "400px", overflowY: "auto", paddingRight: "0.5rem" }}>
+          {stream.map((row) => (
+            <div className="queue-row" key={row.tx_id + row.time}>
+              <div>
+                <div style={{ fontWeight: 700 }}>{row.tx_id}</div>
+                <div className="muted">
+                  {formatRupees(row.amount)} · {row.type} · {row.time}
+                </div>
+              </div>
+              <div style={{ display: "grid", justifyItems: "end", gap: "0.25rem" }}>
+                <span className="chip">{row.level}</span>
+                <div style={{ width: 130 }} className="progress">
+                  <span style={{ width: `${row.score}%` }} />
+                </div>
               </div>
             </div>
-            <div style={{ display: "grid", justifyItems: "end", gap: "0.25rem" }}>
-              <span className="chip">{row.level}</span>
-              <div style={{ width: 130 }} className="progress">
-                <span style={{ width: `${row.score}%` }} />
-              </div>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
     </>
   );
