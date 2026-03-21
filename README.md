@@ -27,12 +27,20 @@ ML-powered fraud detection for Indian banking. Listens to transactions via Apach
 cd backend && cp .env.example .env
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/build_baselines.py   # after placing CSVs in data/raw/
-uvicorn main:app --reload
+python scripts/build_baselines.py   # after placing CSVs in ../data/raw/
+python training/train.py
+python training/evaluate.py
+uvicorn api.main:app --reload
 
 # Frontend
 cd frontend && npm install && npm run dev
 ```
+
+Dataset filenames supported by baseline/training scripts:
+- `data/raw/RBI.csv` or `data/raw/neft_bankwise_monthly.csv`
+- `data/raw/upi2023.csv` or `data/raw/upi_transactions_2023.csv`
+- `data/raw/creditcard.csv` (required)
+- `data/raw/baf_base.csv` (optional, used if present)
 
 ## Structure
 

@@ -3,7 +3,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import require_analyst, get_current_user
+from api.deps import require_analyst
+from core.models import AlertResolveRequest
 from db.postgres import get_db, User
 from db.queries import list_alerts, get_alert, resolve_alert, write_audit_log
 
@@ -31,9 +32,13 @@ async def get_alert_detail(alert_id: UUID, db: AsyncSession = Depends(get_db), u
 
 
 @router.post("/{alert_id}/resolve")
-async def resolve(alert_id: UUID, resolution: str, notes: Optional[str] = None,
-                  db: AsyncSession = Depends(get_db), user: User = Depends(require_analyst)):
-    await resolve_alert(db, alert_id, resolution, notes, str(user.user_id))
+async def resolve(
+    alert_id: UUID,
+    payload: AlertResolveRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_analyst),
+):
+    await resolve_alert(db, alert_id, payload.resolution.value, payload.notes, str(user.user_id))
     return {"status": "resolved"}
 
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import RiskGauge from "@/components/charts/RiskGauge";
+import AnalystActionDetail from "@/components/alerts/AlertDetail";
 import { getAlert, getBankBaseline, getUPIBaseline } from "@/lib/api";
 import { formatRupees, getRiskBg, getRiskColor } from "@/lib/utils";
 
@@ -86,15 +87,12 @@ export default function AlertDetailPage({ params }: { params: { id: string } }) 
         </section>
         <section className="card">
           <div className="section-title">Analyst Actions</div>
-          <div className="muted">
-            The action module from `components/alerts/AlertDetail.tsx` will be mounted here.
-          </div>
-          <div style={{ display: "grid", gap: "0.5rem", marginTop: "0.8rem" }}>
-            <button className="btn">Escalate to STR Workflow</button>
-            <button className="btn secondary">Mark as Under Investigation</button>
-            <button className="btn success">Resolve as False Positive</button>
-          </div>
+          <div className="muted">Use the action module below to resolve or escalate this alert.</div>
         </section>
+      </div>
+
+      <div style={{ marginTop: "0.75rem" }}>
+        <AnalystActionDetail alertId={alert.alert_id} currentStatus={alert.status} onResolved={() => window.location.reload()} />
       </div>
 
       <div className="grid-2" style={{ marginTop: "0.75rem" }}>

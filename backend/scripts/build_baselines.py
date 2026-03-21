@@ -1,1 +1,5 @@
-"""CLI entry point for build_baselines — run this first after placing CSVs in data/raw/."""
+from training.build_baselines import run
+
+
+if __name__ == "__main__":
+    run(seed_db=False)

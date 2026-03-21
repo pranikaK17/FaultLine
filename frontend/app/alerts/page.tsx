@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useAlerts } from "@/hooks/useAlerts";
+import AlertQueue from "@/components/alerts/AlertQueue";
 import { AlertFilters } from "@/types";
-import { formatRupees } from "@/lib/utils";
 
 export default function AlertsPage() {
+  const router = useRouter();
   const [filters, setFilters] = useState<AlertFilters>({
     severity: "all",
     status: "all",
@@ -53,22 +54,7 @@ export default function AlertsPage() {
         </div>
       </section>
       <section className="card">
-        {isLoading && <div className="muted">Loading alerts...</div>}
-        {!isLoading && alerts.length === 0 && <div className="muted">No alerts match the selected filters.</div>}
-        {!isLoading &&
-          alerts.map((alert) => (
-            <div className="queue-row" key={alert.alert_id}>
-              <div>
-                <div style={{ fontWeight: 700 }}>{alert.alert_id}</div>
-                <div className="muted">
-                  {formatRupees(alert.amount_rupees)} · {alert.tx_type} · Score {alert.final_score}
-                </div>
-              </div>
-              <Link className="btn" href={`/alerts/${alert.alert_id}`}>
-                View Details
-              </Link>
-            </div>
-          ))}
+        <AlertQueue alerts={alerts} isLoading={isLoading} onAlertClick={(id) => router.push(`/alerts/${id}`)} />
       </section>
       <section className="card" style={{ marginTop: "0.75rem" }}>
         <div className="queue-row" style={{ borderTop: "none", paddingTop: 0 }}>

@@ -56,8 +56,7 @@ async def transaction_stream(websocket: WebSocket):
     await websocket.accept()
     r = await get_redis()
     pubsub = r.pubsub()
-    # Subscribe to all bank alert channels (wildcard not supported — subscribe to a general channel)
-    await pubsub.subscribe("alerts:*")
+    await pubsub.subscribe("alerts:global")
     try:
         async for message in pubsub.listen():
             if message["type"] == "message":

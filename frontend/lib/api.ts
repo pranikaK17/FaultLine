@@ -4,6 +4,7 @@ import {
   AlertResolution,
   AlertSummary,
   BankBaseline,
+  ComplianceDraft,
   ModelStats,
   RiskResult,
   TransactionInput,
@@ -12,7 +13,7 @@ import {
 import { authHeaders } from "./auth";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
+const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 const MOCK_RISK_RESULT: RiskResult = {
   tx_id: "TX-MOCK-001",
@@ -208,4 +209,29 @@ export async function getModelStats(): Promise<ModelStats> {
     return MOCK_MODEL_STATS;
   }
   return request<ModelStats>(`${API}/model/stats`);
+}
+
+export async function getComplianceDrafts(type: "CTR" | "STR" | "CCR"): Promise<ComplianceDraft[]> {
+  if (USE_MOCK) {
+    return [
+      {
+        report_id: "RPT-001",
+        report_type: type,
+        status: "draft",
+        tx_id: "TX-MOCK-001",
+        trigger_reason: "Auto-drafted by threshold trigger",
+        sla_deadline: new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString(),
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }
+  const route = type.toLowerCase();
+  return request<ComplianceDraft[]>(`${API}/compliance/${route}`);
+}
+
+export async function approveComplianceReport(reportId: string): Promise<{ acknowledgement_id?: string }> {
+  if (USE_MOCK) {
+    return { acknowledgement_id: "FIU-ACK-MOCK" };
+  }
+  return request<{ acknowledgement_id?: string }>(`${API}/compliance/${reportId}/approve`, { method: "POST" });
 }

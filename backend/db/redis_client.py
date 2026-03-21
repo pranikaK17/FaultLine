@@ -63,4 +63,6 @@ async def get_velocity(account_id: str, bank_id: str) -> dict:
 
 async def publish_alert(bank_id: str, payload: dict):
     r = await get_redis()
-    await r.publish(f"alerts:{bank_id}", json.dumps(payload, default=str))
+    data = json.dumps(payload, default=str)
+    await r.publish(f"alerts:{bank_id}", data)
+    await r.publish("alerts:global", data)

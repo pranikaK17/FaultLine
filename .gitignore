@@ -11,11 +11,14 @@ htmlcov/
 # Models (large binary files — tracked with DVC)
 backend/models/*.pkl
 backend/models/*.joblib
+backend/models/train_meta.json
+backend/models/stats.json
 
 # Data (download from Kaggle — see data/README.md)
 data/raw/*.csv
 data/processed/*.csv
 data/processed/*.parquet
+data/baselines/*.json
 
 # Env
 .env

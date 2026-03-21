@@ -13,9 +13,13 @@ router = APIRouter()
 pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
-def create_access_token(user_id: str) -> str:
+def create_access_token(user_id: str, email: str, role: str) -> str:
     expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    return jwt.encode({"sub": str(user_id), "exp": expire}, settings.APP_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(
+        {"sub": str(user_id), "email": email, "role": role, "exp": expire},
+        settings.APP_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
 
 
 @router.post("/login")
@@ -24,7 +28,7 @@ async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = 
     user = result.scalar_one_or_none()
     if not user or not pwd_ctx.verify(form.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-    token = create_access_token(str(user.user_id))
+    token = create_access_token(str(user.user_id), user.email, user.role)
     return {"access_token": token, "token_type": "bearer", "role": user.role}
 
 
