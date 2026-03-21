@@ -1,1 +1,5 @@
-// Root redirect → /dashboard if authenticated, /login if not
+import { redirect } from "next/navigation";
+
+export default function Home() {
+  redirect("/dashboard");
+}
