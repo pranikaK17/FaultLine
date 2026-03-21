@@ -11,10 +11,9 @@ ML-powered fraud detection for Indian banking. Listens to transactions via Apach
 | API | Python · FastAPI |
 | Streaming | Apache Kafka (Amazon MSK) |
 | ML | Isolation Forest + XGBoost |
-| Graph | Neo4j + NetworkX |
-| Database | PostgreSQL + Redis |
+| Graph | Neo4j |
+| Database | PostgreSQL |
 | Frontend | Next.js 14 · TypeScript · Tailwind |
-| Deploy | AWS ap-south-1 (Mumbai) |
 
 ## Datasets
 
