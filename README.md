@@ -28,9 +28,8 @@ ML-powered fraud detection for Indian banking. Listens to transactions via Apach
 cd backend && cp .env.example .env
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-docker compose -f ../infrastructure/docker/docker-compose.yml up -d
 python scripts/build_baselines.py   # after placing CSVs in data/raw/
-uvicorn api.main:app --reload
+uvicorn main:app --reload
 
 # Frontend
 cd frontend && npm install && npm run dev
@@ -43,8 +42,7 @@ faultline/
 ├── backend/       FastAPI · scoring engine · Kafka · compliance
 ├── frontend/      Next.js 14 analyst dashboard
 ├── data/          Raw CSVs (gitignored) + baselines
-├── infrastructure/ Docker + Kubernetes
 └── docs/          Architecture · API · datasets
 ```
 
-See `docs/` for full architecture and dataset documentation.
+
