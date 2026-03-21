@@ -183,9 +183,11 @@ That is the entire insight. Clear what is obviously normal. Focus everything on 
 
 ![image](https://github.com/user-attachments/assets/c0d38b33-66ee-4ba1-ba6d-f97e0f8ba84c)
 ![image](https://github.com/user-attachments/assets/51429db5-42b3-45ae-a73b-cf94d01e41be)
-![image](https://github.com/user-attachments/assets/6a4416b4-7c1c-412f-b309-dfe5823dafeb)
-
 ![image](https://github.com/user-attachments/assets/cda10f7c-1e0a-4b2e-9994-8ec1a71184d1)
+
+<img width="1431" height="809" alt="Screenshot 2026-03-22 at 5 19 34 AM" src="https://github.com/user-attachments/assets/d3ff4a3a-b4d8-40b2-8bb0-35d9e01f067f" />
+
+
 
 
 ![image](https://github.com/user-attachments/assets/96b63601-ae35-4f72-b1f8-d881c046e8cd)
