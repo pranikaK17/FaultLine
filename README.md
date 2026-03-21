@@ -180,3 +180,5 @@ That is the entire insight. Clear what is obviously normal. Focus everything on 
 
 *FaultLine v1.0 · Real-Time Financial Fraud Detection · India Banking Context*
 *AWS ap-south-1 Mumbai · RBI Data Localisation Compliant · PMLA 2002*
+
+![image](https://github.com/user-attachments/assets/c0d38b33-66ee-4ba1-ba6d-f97e0f8ba84c)
