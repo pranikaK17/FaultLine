@@ -1,0 +1,1 @@
+"""Baseline builder — reads RBI NEFT and UPI 2023 CSVs, computes per-bank and per-category statistics, writes to data/baselines/ and seeds PostgreSQL bank_baselines and upi_category_baselines tables."""

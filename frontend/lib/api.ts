@@ -1,0 +1,211 @@
+import {
+  AlertDetail,
+  AlertFilters,
+  AlertResolution,
+  AlertSummary,
+  BankBaseline,
+  ModelStats,
+  RiskResult,
+  TransactionInput,
+  UPICategoryBaseline,
+} from "@/types";
+import { authHeaders } from "./auth";
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
+
+const MOCK_RISK_RESULT: RiskResult = {
+  tx_id: "TX-MOCK-001",
+  final_score: 87,
+  risk_level: "critical",
+  rule_score: 82,
+  iso_score: 78,
+  xgb_probability: 0.91,
+  graph_bonus: 12,
+  factors: [
+    { name: "off_hours_high_value", contribution: 40, value: "03:17", layer: "rule" },
+    { name: "balance_drain_ratio", contribution: 50, value: "0.82", layer: "rule" },
+  ],
+  reasons: [
+    "Transaction happened in off-hours with high value.",
+    "Amount exceeds 80% of current account balance.",
+  ],
+  model_version: "v1.0-mock",
+  scored_at: new Date().toISOString(),
+};
+
+const MOCK_ALERTS: AlertSummary[] = [
+  {
+    alert_id: "ALT-2847",
+    tx_id: "UPI23012400493241",
+    severity: "critical",
+    status: "open",
+    final_score: 87,
+    amount_rupees: 485000,
+    tx_type: "UPI",
+    bank_id: "BANK-001",
+    created_at: new Date().toISOString(),
+    assigned_to: null,
+  },
+  {
+    alert_id: "ALT-2841",
+    tx_id: "NEFT22093174512020",
+    severity: "high",
+    status: "assigned",
+    final_score: 68,
+    amount_rupees: 1260000,
+    tx_type: "NEFT",
+    bank_id: "BANK-001",
+    created_at: new Date().toISOString(),
+    assigned_to: "analyst@faultline.ai",
+  },
+];
+
+const MOCK_BANK_BASELINES: BankBaseline[] = [
+  {
+    bank_id: "BANK-001",
+    bank_name: "Sample PSU Bank",
+    bank_type: "PSU",
+    outward_vol_mean: 1850000,
+    outward_vol_std: 410000,
+    outward_val_mean: 32500,
+    outward_val_std: 6200,
+    seasonal_multipliers: [0.92, 0.94, 1.12, 0.98, 1.01, 0.96, 0.91, 0.95, 1.02, 1.08, 1.11, 1.0],
+    inward_outward_ratio_p95: 1.96,
+    last_updated: new Date().toISOString(),
+  },
+];
+
+const MOCK_UPI_BASELINES: UPICategoryBaseline[] = [
+  {
+    category: "transfer",
+    amount_p25: 500,
+    amount_p50: 1200,
+    amount_p75: 4800,
+    amount_p95: 45000,
+    amount_p99: 95000,
+    hourly_distribution: Array.from({ length: 24 }, (_, i) => (i >= 9 && i <= 21 ? 0.055 : 0.01)),
+    daily_distribution: [0.14, 0.14, 0.14, 0.15, 0.15, 0.14, 0.14],
+    median_balance_ratio: 0.038,
+    velocity_median_per_hour: 1.2,
+    velocity_p99_per_hour: 8.4,
+    scam_note_keywords: ["kyc update", "verify account"],
+  },
+];
+
+const MOCK_MODEL_STATS: ModelStats = {
+  accuracy: 0.992,
+  precision: 0.987,
+  recall: 0.971,
+  f1: 0.974,
+  auc_roc: 0.991,
+  fpr: 0.008,
+  flagging_rate: 0.009,
+  model_version: "faultline-v1.0",
+};
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`API request failed: ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+export async function scoreTransaction(tx: Partial<TransactionInput>): Promise<RiskResult> {
+  if (USE_MOCK) {
+    return { ...MOCK_RISK_RESULT, tx_id: tx.tx_id ?? MOCK_RISK_RESULT.tx_id };
+  }
+  return request<RiskResult>(`${API}/score`, {
+    method: "POST",
+    body: JSON.stringify(tx),
+  });
+}
+
+export async function getAlerts(filters?: AlertFilters): Promise<AlertSummary[]> {
+  if (USE_MOCK) {
+    return MOCK_ALERTS;
+  }
+  const qs = new URLSearchParams();
+  if (filters?.severity && filters.severity !== "all") qs.set("severity", filters.severity);
+  if (filters?.status && filters.status !== "all") qs.set("status", filters.status);
+  if (filters?.date_from) qs.set("date_from", filters.date_from);
+  if (filters?.date_to) qs.set("date_to", filters.date_to);
+  if (filters?.page) qs.set("page", String(filters.page));
+  if (filters?.page_size) qs.set("page_size", String(filters.page_size));
+  return request<AlertSummary[]>(`${API}/alerts?${qs.toString()}`);
+}
+
+export async function getAlert(id: string): Promise<AlertDetail> {
+  if (USE_MOCK) {
+    return {
+      ...MOCK_ALERTS[0],
+      alert_id: id,
+      risk_result: { ...MOCK_RISK_RESULT, tx_id: MOCK_ALERTS[0].tx_id },
+      audit_trail: [
+        {
+          log_id: "LOG-001",
+          action: "alert_created",
+          actor_id: "system",
+          actor_type: "service",
+          created_at: new Date().toISOString(),
+        },
+      ],
+      upi_category: "transfer",
+    };
+  }
+  return request<AlertDetail>(`${API}/alerts/${id}`);
+}
+
+export async function resolveAlert(id: string, resolution: AlertResolution, notes?: string): Promise<void> {
+  if (USE_MOCK) {
+    return;
+  }
+  await request<void>(`${API}/alerts/${id}/resolve`, {
+    method: "POST",
+    body: JSON.stringify({ resolution, notes }),
+  });
+}
+
+export async function getBankBaselines(): Promise<BankBaseline[]> {
+  if (USE_MOCK) {
+    return MOCK_BANK_BASELINES;
+  }
+  return request<BankBaseline[]>(`${API}/baselines/banks`);
+}
+
+export async function getBankBaseline(bankId: string): Promise<BankBaseline> {
+  if (USE_MOCK) {
+    return MOCK_BANK_BASELINES[0];
+  }
+  return request<BankBaseline>(`${API}/baselines/banks/${bankId}`);
+}
+
+export async function getUPIBaselines(): Promise<UPICategoryBaseline[]> {
+  if (USE_MOCK) {
+    return MOCK_UPI_BASELINES;
+  }
+  return request<UPICategoryBaseline[]>(`${API}/baselines/upi`);
+}
+
+export async function getUPIBaseline(category: string): Promise<UPICategoryBaseline> {
+  if (USE_MOCK) {
+    return MOCK_UPI_BASELINES[0];
+  }
+  return request<UPICategoryBaseline>(`${API}/baselines/upi/${category}`);
+}
+
+export async function getModelStats(): Promise<ModelStats> {
+  if (USE_MOCK) {
+    return MOCK_MODEL_STATS;
+  }
+  return request<ModelStats>(`${API}/model/stats`);
+}
