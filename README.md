@@ -165,31 +165,6 @@ This is not a global product with an India configuration. It was designed for In
 
 ---
 
-## How to Run It
-
-```bash
-# Install
-pip install pandas numpy scikit-learn xgboost imbalanced-learn fastapi uvicorn streamlit
-
-# Download datasets from Kaggle into data/
-# RBI NEFT: kaggle.com/datasets/jeshanis/the-reserve-bank-of-india-neft-payment-dataset
-# UPI 2023: kaggle.com/datasets/bijitda/upi-transactions-dataset
-
-# Build baselines
-python src/data_pipeline.py
-
-# Train the models
-python src/train.py
-
-# Start the API
-uvicorn api.main:app --reload --port 8000
-
-# Open the dashboard
-streamlit run dashboard/app.py
-```
-
----
-
 ## The Bottom Line
 
 FaultLine does not treat a normal salary transfer the same way it treats a 3 AM account-draining transaction. It knows the difference — because it has seen 12 years of real Indian banking data and knows exactly what normal looks like.
