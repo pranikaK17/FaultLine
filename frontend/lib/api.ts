@@ -5,8 +5,13 @@ import {
   AlertSummary,
   BankBaseline,
   ComplianceDraft,
+  ComplianceHistoryItem,
+  ModelFeatureImportance,
+  ModelVersion,
   ModelStats,
   RiskResult,
+  TransactionExplorerFilters,
+  TransactionExplorerRow,
   TransactionInput,
   UPICategoryBaseline,
 } from "@/types";
@@ -105,6 +110,22 @@ const MOCK_MODEL_STATS: ModelStats = {
   model_version: "faultline-v1.0",
 };
 
+const MOCK_TRANSACTIONS: TransactionExplorerRow[] = Array.from({ length: 40 }).map((_, i) => {
+  const score = (i * 7) % 100;
+  const level = score >= 75 ? "critical" : score >= 50 ? "high" : score >= 25 ? "medium" : "low";
+  return {
+    tx_id: `TX-${1000 + i}`,
+    account_id: `ACC-${i % 8}`,
+    bank_id: i % 2 ? "HDFC" : "SBI",
+    amount_rupees: 1000 + i * 700,
+    tx_type: i % 3 ? "UPI" : "NEFT",
+    final_score: score,
+    risk_level: level,
+    flagged: score >= 25,
+    tx_timestamp: new Date(Date.now() - i * 1000 * 60 * 10).toISOString(),
+  };
+});
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -145,6 +166,19 @@ export async function getAlerts(filters?: AlertFilters): Promise<AlertSummary[]>
   return request<AlertSummary[]>(`${API}/alerts?${qs.toString()}`);
 }
 
+export async function getTransactions(filters?: TransactionExplorerFilters): Promise<TransactionExplorerRow[]> {
+  if (USE_MOCK) {
+    return MOCK_TRANSACTIONS;
+  }
+  const qs = new URLSearchParams();
+  if (filters?.query) qs.set("query", filters.query);
+  if (filters?.risk_level && filters.risk_level !== "all") qs.set("risk_level", filters.risk_level);
+  if (filters?.flagged_only) qs.set("flagged_only", "true");
+  if (filters?.page) qs.set("page", String(filters.page));
+  if (filters?.page_size) qs.set("page_size", String(filters.page_size));
+  return request<TransactionExplorerRow[]>(`${API}/transactions?${qs.toString()}`);
+}
+
 export async function getAlert(id: string): Promise<AlertDetail> {
   if (USE_MOCK) {
     return {
@@ -174,6 +208,20 @@ export async function resolveAlert(id: string, resolution: AlertResolution, note
     method: "POST",
     body: JSON.stringify({ resolution, notes }),
   });
+}
+
+export async function escalateAlert(id: string): Promise<void> {
+  if (USE_MOCK) {
+    return;
+  }
+  await request<void>(`${API}/alerts/${id}/escalate`, { method: "POST" });
+}
+
+export async function assignAlert(id: string): Promise<void> {
+  if (USE_MOCK) {
+    return;
+  }
+  await request<void>(`${API}/alerts/${id}/assign`, { method: "POST" });
 }
 
 export async function getBankBaselines(): Promise<BankBaseline[]> {
@@ -211,6 +259,26 @@ export async function getModelStats(): Promise<ModelStats> {
   return request<ModelStats>(`${API}/model/stats`);
 }
 
+export async function getModelFeatures(): Promise<ModelFeatureImportance[]> {
+  if (USE_MOCK) {
+    return [
+      { name: "bank_outward_vol_zscore", importance: 0.92 },
+      { name: "tx_count_1h", importance: 0.88 },
+      { name: "note_scam_keyword_score", importance: 0.83 },
+    ];
+  }
+  const response = await request<{ features: ModelFeatureImportance[] }>(`${API}/model/features`);
+  return response.features;
+}
+
+export async function getModelVersions(): Promise<ModelVersion[]> {
+  if (USE_MOCK) {
+    return [{ version: "v1.0.0", status: "active" }];
+  }
+  const response = await request<{ versions: ModelVersion[] }>(`${API}/model/versions`);
+  return response.versions;
+}
+
 export async function getComplianceDrafts(type: "CTR" | "STR" | "CCR"): Promise<ComplianceDraft[]> {
   if (USE_MOCK) {
     return [
@@ -227,6 +295,25 @@ export async function getComplianceDrafts(type: "CTR" | "STR" | "CCR"): Promise<
   }
   const route = type.toLowerCase();
   return request<ComplianceDraft[]>(`${API}/compliance/${route}`);
+}
+
+export async function getComplianceHistory(): Promise<ComplianceHistoryItem[]> {
+  if (USE_MOCK) {
+    return [
+      {
+        report_id: "RPT-001",
+        report_type: "STR",
+        status: "submitted",
+        tx_id: "TX-MOCK-001",
+        trigger_reason: "Auto-drafted by threshold trigger",
+        sla_deadline: new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString(),
+        created_at: new Date().toISOString(),
+        submitted_at: new Date().toISOString(),
+        fiu_acknowledgement_id: "FIU-ACK-MOCK",
+      },
+    ];
+  }
+  return request<ComplianceHistoryItem[]>(`${API}/compliance/history`);
 }
 
 export async function approveComplianceReport(reportId: string): Promise<{ acknowledgement_id?: string }> {

@@ -30,6 +30,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const token =
+      localStorage.getItem("faultline_access_token") ??
       localStorage.getItem("access_token") ??
       localStorage.getItem("token") ??
       localStorage.getItem("auth_token");

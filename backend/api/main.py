@@ -47,7 +47,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router,         prefix="/auth",       tags=["auth"])
-app.include_router(transactions.router, prefix="/score",      tags=["scoring"])
+app.include_router(transactions.router, prefix="",            tags=["scoring"])
 app.include_router(alerts.router,       prefix="/alerts",     tags=["alerts"])
 app.include_router(compliance.router,   prefix="/compliance", tags=["compliance"])
 app.include_router(baselines.router,    prefix="/baselines",  tags=["baselines"])

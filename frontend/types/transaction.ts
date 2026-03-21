@@ -36,6 +36,26 @@ export interface TransactionInput {
   is_international: boolean;
 }
 
+export interface TransactionExplorerRow {
+  tx_id: string;
+  account_id: string;
+  bank_id: string;
+  amount_rupees: number;
+  tx_type: TxType;
+  final_score: number;
+  risk_level: RiskLevel;
+  flagged: boolean;
+  tx_timestamp: string;
+}
+
+export interface TransactionExplorerFilters {
+  query?: string;
+  risk_level?: RiskLevel | "all";
+  flagged_only?: boolean;
+  page?: number;
+  page_size?: number;
+}
+
 export interface FactorContribution {
   name: string;
   contribution: number;
@@ -94,4 +114,14 @@ export interface ModelStats {
   fpr: number;
   flagging_rate: number;
   model_version: string;
+}
+
+export interface ModelFeatureImportance {
+  name: string;
+  importance: number;
+}
+
+export interface ModelVersion {
+  version: string;
+  status: string;
 }

@@ -14,4 +14,8 @@ export interface ComplianceDraft {
   trigger_reason: string;
   sla_deadline: string;
   created_at: string;
+  submitted_at?: string;
+  fiu_acknowledgement_id?: string;
 }
+
+export type ComplianceHistoryItem = ComplianceDraft;

@@ -3,9 +3,8 @@
 import React, { useState } from "react";
 
 import RiskGauge from "../../components/charts/RiskGauge";
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
+import { scoreTransaction } from "@/lib/api";
+import { RiskResult } from "@/types";
 
 type TxType =
   | "IMPS"
@@ -16,14 +15,6 @@ type TxType =
   | "CASH_WITHDRAWAL"
   | "INTERNATIONAL_WIRE";
 
-type RiskLevel = "low" | "medium" | "high" | "critical";
-
-interface RiskResult {
-  final_score: number;
-  risk_level: RiskLevel;
-  reasons: string[];
-  factors: Array<{ name: string; layer: string; value: string; contribution: number }>;
-}
 
 export default function AnalyzePage() {
   const [txType, setTxType] = useState<TxType>("UPI");
@@ -59,18 +50,6 @@ export default function AnalyzePage() {
   };
 
   const submit = async () => {
-    if (USE_MOCK) {
-      setResult({
-        final_score: amount > 500000 ? 82 : 12,
-        risk_level: amount > 500000 ? "critical" : "low",
-        reasons: amount > 500000 ? ["Near-CTR smurfing pattern", "Off-hours high value"] : ["Routine payment"],
-        factors: [
-          { name: "rule_score", layer: "rules", value: String(amount), contribution: amount > 500000 ? 75 : 5 },
-        ],
-      });
-      return;
-    }
-
     const payload = {
       tx_id: crypto.randomUUID(),
       bank_id: "BANK-001",
@@ -88,12 +67,8 @@ export default function AnalyzePage() {
       is_international: isInternational,
     };
 
-    const res = await fetch(`${API}/score`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    setResult(await res.json());
+    const response = await scoreTransaction(payload);
+    setResult(response);
   };
 
   return (

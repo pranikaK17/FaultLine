@@ -2,26 +2,14 @@
 
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getModelStats } from "@/lib/api";
+import { getModelFeatures, getModelStats, getModelVersions } from "@/lib/api";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-
-
-
-const topFeatures = [
-  { name: "bank_outward_vol_zscore", score: 0.92 },
-  { name: "tx_count_1h", score: 0.88 },
-  { name: "note_scam_keyword_score", score: 0.83 },
-  { name: "balance_withdrawal_ratio", score: 0.8 },
-  { name: "ip_country_risk", score: 0.76 },
-  { name: "recipient_mule_score", score: 0.74 },
-  { name: "bank_inward_outward_ratio", score: 0.71 },
-  { name: "velocity_acceleration", score: 0.67 },
-  { name: "is_new_account_flag", score: 0.62 },
-  { name: "loop_detected", score: 0.6 },
-];
 
 export default function ModelPage() {
   const { data } = useQuery({ queryKey: ["model-stats"], queryFn: getModelStats });
+  const { data: features = [] } = useQuery({ queryKey: ["model-features"], queryFn: getModelFeatures });
+  const { data: versions = [] } = useQuery({ queryKey: ["model-versions"], queryFn: getModelVersions });
+  const topFeatures = features.slice(0, 10);
 
   const metrics = React.useMemo(() => [
     { label: "Accuracy", value: `${((data?.accuracy ?? 0) * 100).toFixed(2)}%` },
@@ -53,7 +41,7 @@ export default function ModelPage() {
               <XAxis type="number" domain={[0, 1]} />
               <YAxis type="category" dataKey="name" width={210} />
               <Tooltip />
-              <Bar dataKey="score" fill="#1d4ed8" />
+              <Bar dataKey="importance" fill="#1d4ed8" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -63,10 +51,10 @@ export default function ModelPage() {
         <h2 className="mb-2 text-lg font-semibold">Model Info</h2>
         <table className="min-w-full text-sm">
           <tbody>
-            <tr><td className="py-1 pr-4 font-medium">Model version</td><td>v1.0.0</td></tr>
-            <tr><td className="py-1 pr-4 font-medium">Training date</td><td>2026-03-20</td></tr>
+            <tr><td className="py-1 pr-4 font-medium">Model version</td><td>{versions[0]?.version ?? data?.model_version ?? "unknown"}</td></tr>
+            <tr><td className="py-1 pr-4 font-medium">Model status</td><td>{versions[0]?.status ?? "active"}</td></tr>
             <tr><td className="py-1 pr-4 font-medium">Training dataset</td><td>BAF base + RBI NEFT + UPI 2023</td></tr>
-            <tr><td className="py-1 pr-4 font-medium">Number of features</td><td>47</td></tr>
+            <tr><td className="py-1 pr-4 font-medium">Number of features</td><td>{features.length || "unknown"}</td></tr>
           </tbody>
         </table>
       </section>

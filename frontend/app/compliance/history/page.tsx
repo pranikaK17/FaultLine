@@ -1,28 +1,14 @@
-const history = [
-  {
-    id: "STR-2026-031",
-    source: "ALT-2847",
-    status: "Submitted",
-    ack: "FIU-ACK-8F13A",
-    submittedAt: "2026-03-20 16:14 IST",
-  },
-  {
-    id: "CTR-2026-018",
-    source: "ALT-2841",
-    status: "Submitted",
-    ack: "FIU-ACK-A211D",
-    submittedAt: "2026-03-18 11:02 IST",
-  },
-  {
-    id: "CCR-2026-007",
-    source: "ALT-2838",
-    status: "Pending ack",
-    ack: "-",
-    submittedAt: "2026-03-17 09:41 IST",
-  },
-];
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { getComplianceHistory } from "@/lib/api";
 
 export default function ComplianceHistoryPage() {
+  const { data: history = [], isLoading } = useQuery({
+    queryKey: ["compliance-history"],
+    queryFn: getComplianceHistory,
+  });
+
   return (
     <>
       <div className="topbar">
@@ -30,16 +16,17 @@ export default function ComplianceHistoryPage() {
         <span className="chip">FIU-IND status log</span>
       </div>
       <section className="card">
+        {isLoading ? <div className="muted">Loading compliance history...</div> : null}
         {history.map((row) => (
-          <div className="queue-row" key={row.id}>
+          <div className="queue-row" key={row.report_id}>
             <div>
-              <div style={{ fontWeight: 700 }}>{row.id}</div>
-              <div className="muted">Origin alert: {row.source}</div>
-              <div className="muted">Submitted: {row.submittedAt}</div>
+              <div style={{ fontWeight: 700 }}>{row.report_id}</div>
+              <div className="muted">Origin transaction: {row.tx_id}</div>
+              <div className="muted">Submitted: {row.submitted_at ?? "N/A"}</div>
             </div>
             <div style={{ textAlign: "right" }}>
               <div>{row.status}</div>
-              <div className="muted">{row.ack}</div>
+              <div className="muted">{row.fiu_acknowledgement_id ?? "-"}</div>
             </div>
           </div>
         ))}

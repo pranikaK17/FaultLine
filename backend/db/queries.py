@@ -93,13 +93,16 @@ async def create_alert(db: AsyncSession, tx: TransactionInput, result: RiskResul
     return alert.alert_id
 
 
-async def get_alert(db: AsyncSession, alert_id: UUID) -> dict[str, Any] | None:
-    row = await db.execute(
+async def get_alert(db: AsyncSession, alert_id: UUID, bank_id: str | None = None) -> dict[str, Any] | None:
+    query = (
         select(Alert, Transaction, RiskScore)
         .join(Transaction, Transaction.tx_id == Alert.tx_id)
         .join(RiskScore, RiskScore.score_id == Alert.score_id, isouter=True)
         .where(Alert.alert_id == alert_id)
     )
+    if bank_id:
+        query = query.where(Transaction.bank_id == bank_id)
+    row = await db.execute(query)
     data = row.first()
     if not data:
         return None
@@ -249,6 +252,49 @@ async def get_account_enrichment(
             }
         )
     return enrichment
+
+
+async def list_scored_transactions(
+    db: AsyncSession,
+    bank_id: str,
+    query: str | None,
+    risk_level: str | None,
+    flagged_only: bool,
+    page: int,
+    page_size: int,
+) -> list[dict[str, Any]]:
+    q = (
+        select(Transaction, RiskScore)
+        .join(RiskScore, RiskScore.tx_id == Transaction.tx_id, isouter=True)
+        .where(Transaction.bank_id == bank_id)
+        .order_by(desc(Transaction.tx_timestamp))
+    )
+
+    if query:
+        like = f"%{query}%"
+        q = q.where((Transaction.tx_id.ilike(like)) | (Transaction.account_id.ilike(like)))
+    if risk_level and risk_level != "all":
+        q = q.where(RiskScore.risk_level == risk_level)
+    if flagged_only:
+        q = q.where(RiskScore.final_score >= 25)
+
+    q = q.offset((max(page, 1) - 1) * page_size).limit(page_size)
+    rows = (await db.execute(q)).all()
+
+    return [
+        {
+            "tx_id": tx.tx_id,
+            "account_id": tx.account_id,
+            "bank_id": tx.bank_id,
+            "amount_rupees": tx.amount_paise / 100.0,
+            "tx_type": tx.tx_type,
+            "final_score": score.final_score if score else 0,
+            "risk_level": score.risk_level if score else "low",
+            "flagged": bool(score and score.final_score >= 25),
+            "tx_timestamp": tx.tx_timestamp.isoformat(),
+        }
+        for tx, score in rows
+    ]
 
 
 async def get_bank_baseline(db: AsyncSession, bank_id: str) -> dict[str, Any] | None:

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { assignAlert, escalateAlert, resolveAlert } from "@/lib/api";
 
 type AlertStatus = "open" | "assigned" | "resolved" | "escalated";
 type AlertResolution = "confirmed_fraud" | "false_positive" | "under_investigation";
@@ -9,19 +10,6 @@ interface AlertDetailProps {
   alertId: string;
   currentStatus: AlertStatus;
   onResolved: () => void;
-}
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-async function postAction(path: string, body?: Record<string, unknown>) {
-  const res = await fetch(`${API}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    throw new Error(`Request failed (${res.status})`);
-  }
 }
 
 export default function AlertDetail({ alertId, currentStatus, onResolved }: AlertDetailProps) {
@@ -40,11 +28,11 @@ export default function AlertDetail({ alertId, currentStatus, onResolved }: Aler
     setMessage(null);
     try {
       if (action === "resolve") {
-        await postAction(`/alerts/${alertId}/resolve`, { resolution, notes });
+        await resolveAlert(alertId, resolution, notes);
       } else if (action === "escalate") {
-        await postAction(`/alerts/${alertId}/escalate`, { notes });
+        await escalateAlert(alertId);
       } else {
-        await postAction(`/alerts/${alertId}/assign`, {});
+        await assignAlert(alertId);
       }
       setMessage("Action saved successfully.");
       onResolved();

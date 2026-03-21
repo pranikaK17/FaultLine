@@ -2,30 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useQuery } from "@tanstack/react-query";
+import { getBankBaselines } from "@/lib/api";
+import { BankBaseline } from "@/types";
 
-type BankRow = {
-  bank_id: string;
-  bank_name: string;
-  bank_type: string;
-  outward_vol_mean: number;
-  outward_vol_std: number;
-  seasonal_multipliers: number[];
-  inward_outward_ratio_p95: number;
-  last_updated: string;
-};
-
-const MOCK: BankRow[] = [
-  {
-    bank_id: "B001",
-    bank_name: "State Bank of India",
-    bank_type: "PSU",
-    outward_vol_mean: 1250000,
-    outward_vol_std: 110000,
-    seasonal_multipliers: [0.82, 0.84, 0.89, 0.93, 0.96, 1.01, 1.05, 1.1, 1.14, 1.08, 1.02, 1.16],
-    inward_outward_ratio_p95: 1.34,
-    last_updated: new Date().toISOString(),
-  },
-];
+type BankRow = BankBaseline;
 
 function peakMonth(values: number[]): number {
   let idx = 0;
@@ -39,15 +20,19 @@ export default function BankBaselinesPage() {
   const [q, setQ] = useState("");
   const [type, setType] = useState("all");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const { data: allRows = [], isLoading } = useQuery({
+    queryKey: ["bank-baselines"],
+    queryFn: getBankBaselines,
+  });
 
   const rows = useMemo(
     () =>
-      MOCK.filter(
+      allRows.filter(
         (r) =>
           (type === "all" || r.bank_type === type) &&
           r.bank_name.toLowerCase().includes(q.toLowerCase()),
       ),
-    [q, type],
+    [allRows, q, type],
   );
 
   return (
@@ -61,6 +46,7 @@ export default function BankBaselinesPage() {
       </div>
 
       <div className="space-y-3">
+        {isLoading ? <div className="muted">Loading bank baselines...</div> : null}
         {rows.map((r) => (
           <article key={r.bank_id} className="rounded border bg-white p-4">
             <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => setExpanded(expanded === r.bank_id ? null : r.bank_id)}>

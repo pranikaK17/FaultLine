@@ -44,14 +44,14 @@ class RuleEngine:
 
         # Rule 1 — CTR cash threshold
         if tx.tx_type in (TxType.CASH_DEPOSIT, TxType.CASH_WITHDRAWAL):
-            if amount >= settings.CTR_CASH_THRESHOLD_INR / 100:
+            if amount >= settings.CTR_CASH_THRESHOLD_INR:
                 add("CTR cash threshold", 85, f"₹{amount:,.0f}",
                     f"Cash ₹{amount:,.0f} meets CTR threshold (≥₹10L) — mandatory PMLA filing")
 
         # Rule 2 — Near-CTR smurfing
         if tx.tx_type in (TxType.CASH_DEPOSIT, TxType.CASH_WITHDRAWAL):
-            lower = settings.NEAR_CTR_LOWER_BOUND_INR / 100
-            upper = settings.CTR_CASH_THRESHOLD_INR / 100
+            lower = settings.NEAR_CTR_LOWER_BOUND_INR
+            upper = settings.CTR_CASH_THRESHOLD_INR
             if lower <= amount < upper:
                 daily = enriched.get("cash_tx_count_today", 0)
                 if daily >= settings.SMURFING_DAILY_TX_THRESHOLD:
@@ -79,7 +79,7 @@ class RuleEngine:
 
         # Rule 6 — International CCR trigger
         if tx.tx_type == TxType.INTERNATIONAL_WIRE:
-            if amount >= settings.CCR_INTERNATIONAL_THRESHOLD_INR / 100:
+            if amount >= settings.CCR_INTERNATIONAL_THRESHOLD_INR:
                 add("CCR international threshold", 35, f"₹{amount:,.0f} intl",
                     f"International wire ₹{amount:,.0f} meets CCR threshold — FEMA 1999")
 

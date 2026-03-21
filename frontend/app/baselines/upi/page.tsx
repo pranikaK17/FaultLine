@@ -2,43 +2,25 @@
 
 import React, { useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useQuery } from "@tanstack/react-query";
+import { getUPIBaselines } from "@/lib/api";
+import { UPICategoryBaseline } from "@/types";
 
-type UpiBaseline = {
-  category: string;
-  amount_p25: number;
-  amount_p50: number;
-  amount_p75: number;
-  amount_p95: number;
-  amount_p99: number;
-  median_balance_ratio: number;
-  velocity_median_per_hour: number;
-  velocity_p99_per_hour: number;
-  hourly_distribution: number[];
-};
-
-const MOCK: UpiBaseline[] = [
-  {
-    category: "groceries",
-    amount_p25: 120,
-    amount_p50: 320,
-    amount_p75: 760,
-    amount_p95: 2100,
-    amount_p99: 5000,
-    median_balance_ratio: 0.08,
-    velocity_median_per_hour: 2,
-    velocity_p99_per_hour: 8,
-    hourly_distribution: [0, 0, 0, 0, 0, 0.01, 0.02, 0.03, 0.07, 0.08, 0.08, 0.07, 0.06, 0.06, 0.07, 0.08, 0.09, 0.1, 0.08, 0.06, 0.03, 0.01, 0, 0],
-  },
-];
+type UpiBaseline = UPICategoryBaseline;
 
 export default function UpiBaselinesPage() {
   const [expanded, setExpanded] = useState<string | null>(null);
+  const { data: rows = [], isLoading } = useQuery({
+    queryKey: ["upi-baselines"],
+    queryFn: getUPIBaselines,
+  });
 
   return (
     <main className="space-y-4 p-6">
       <h1 className="text-2xl font-semibold">UPI Category Baselines</h1>
       <div className="grid gap-4 md:grid-cols-2">
-        {MOCK.map((row) => (
+        {isLoading ? <div className="muted">Loading UPI baselines...</div> : null}
+        {rows.map((row) => (
           <article key={row.category} className="rounded border bg-white p-4">
             <button type="button" className="w-full text-left" onClick={() => setExpanded(expanded === row.category ? null : row.category)}>
               <p className="text-lg font-semibold capitalize">{row.category}</p>

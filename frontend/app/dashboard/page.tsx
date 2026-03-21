@@ -3,8 +3,9 @@
 import { useMemo } from "react";
 import CategoryDonut from "@/components/charts/CategoryDonut";
 import RiskDistribution from "@/components/charts/RiskDistribution";
+import { useAlerts } from "@/hooks/useAlerts";
 import { useWebSocket } from "@/hooks/useWebSocket";
-import { getModelStats } from "@/lib/api";
+import { getModelStats, getTransactions } from "@/lib/api";
 import { formatRupees } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 
@@ -30,6 +31,11 @@ export default function DashboardPage() {
     queryKey: ["model-stats"],
     queryFn: getModelStats,
   });
+  const { data: alerts = [] } = useAlerts({ status: "all", page: 1, page_size: 200 });
+  const { data: recentTx = [] } = useQuery({
+    queryKey: ["dashboard-transactions"],
+    queryFn: () => getTransactions({ page: 1, page_size: 200 }),
+  });
 
   const stream = useMemo(() => {
     if (!lastMessage) return FALLBACK_STREAM;
@@ -41,36 +47,52 @@ export default function DashboardPage() {
     }
   }, [lastMessage]);
 
-  const chartData = [
-    { bucket: "0-24", count: 240 },
-    { bucket: "25-49", count: 110 },
-    { bucket: "50-74", count: 54 },
-    { bucket: "75-100", count: 22 },
-  ];
-  const donutData = [
-    { name: "velocity", value: 33 },
-    { name: "off-hours", value: 20 },
-    { name: "balance-drain", value: 24 },
-    { name: "FATF", value: 12 },
-    { name: "other", value: 11 },
-  ];
+  const txLast24h = useMemo(() => {
+    const now = Date.now();
+    const dayAgo = now - 24 * 60 * 60 * 1000;
+    return recentTx.filter((t) => new Date(t.tx_timestamp).getTime() >= dayAgo).length;
+  }, [recentTx]);
+
+  const openAlerts = useMemo(() => alerts.filter((a) => a.status !== "resolved"), [alerts]);
+  const assignedAlerts = useMemo(() => alerts.filter((a) => a.status === "assigned"), [alerts]);
+
+  const chartData = useMemo(() => {
+    const buckets = { "0-24": 0, "25-49": 0, "50-74": 0, "75-100": 0 };
+    for (const t of recentTx) {
+      const s = t.final_score;
+      if (s < 25) buckets["0-24"] += 1;
+      else if (s < 50) buckets["25-49"] += 1;
+      else if (s < 75) buckets["50-74"] += 1;
+      else buckets["75-100"] += 1;
+    }
+    return Object.entries(buckets).map(([bucket, count]) => ({ bucket, count }));
+  }, [recentTx]);
+
+  const donutData = useMemo(() => {
+    const byType = new Map<string, number>();
+    for (const t of recentTx) {
+      byType.set(t.tx_type.toLowerCase(), (byType.get(t.tx_type.toLowerCase()) ?? 0) + 1);
+    }
+    const entries = Array.from(byType.entries()).map(([name, value]) => ({ name, value }));
+    return entries.length ? entries : [{ name: "none", value: 1 }];
+  }, [recentTx]);
 
   return (
     <>
       <div className="grid-4">
         <section className="card">
           <div className="muted">Total Transactions (Last 24 Hours)</div>
-          <div className="metric">18,402</div>
+          <div className="metric">{txLast24h}</div>
           <div className="muted">Across all monitored payment channels</div>
         </section>
         <section className="card">
           <div className="muted">Flagged Alerts</div>
-          <div className="metric">143</div>
+          <div className="metric">{openAlerts.length}</div>
           <div className="muted">Risk score greater than or equal to 25 today</div>
         </section>
         <section className="card">
           <div className="muted">Alerts Under Review</div>
-          <div className="metric">28</div>
+          <div className="metric">{assignedAlerts.length}</div>
           <div className="muted">Current status: Assigned</div>
         </section>
         <section className="card">
