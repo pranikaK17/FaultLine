@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 interface SettingsState {
   medium: number;
@@ -27,6 +27,40 @@ const initialState: SettingsState = {
 export default function SettingsPage() {
   const [state, setState] = useState<SettingsState>(initialState);
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    const token =
+      localStorage.getItem("access_token") ??
+      localStorage.getItem("token") ??
+      localStorage.getItem("auth_token");
+    const storedEmail =
+      localStorage.getItem("user_email") ??
+      localStorage.getItem("email") ??
+      localStorage.getItem("user");
+    const storedRole = localStorage.getItem("role");
+
+    let tokenEmail = "";
+    let tokenRole = "";
+
+    if (token && token.split(".").length >= 2) {
+      try {
+        const payload = JSON.parse(atob(token.split(".")[1]));
+        tokenEmail = payload.email ?? payload.sub ?? payload.username ?? "";
+        tokenRole = payload.role ?? payload.user_role ?? "";
+      } catch {
+        // Ignore malformed token payload and keep fallbacks.
+      }
+    }
+
+    const detectedUser = storedEmail || tokenEmail || "Unknown user";
+    const detectedRole = storedRole || tokenRole || "analyst";
+
+    setState((s) => ({
+      ...s,
+      userName: detectedUser,
+      role: String(detectedRole).toLowerCase(),
+    }));
+  }, []);
 
   const save = async () => {
     setSaved(false);
