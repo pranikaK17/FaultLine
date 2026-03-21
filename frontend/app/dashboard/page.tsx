@@ -84,7 +84,7 @@ export default function DashboardPage() {
       else buckets[criticalLabel] += 1;
     }
     return Object.entries(buckets).map(([bucket, count]) => ({ bucket, count }));
-  }, [recentTx, mediumThreshold, highThreshold, criticalThreshold]);
+  }, [recentTx]);
 
   return (
     <>
@@ -111,34 +111,10 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      <div className="grid-2" style={{ marginTop: "0.75rem" }}>
+      <div style={{ marginTop: "0.75rem" }}>
         <section className="card">
           <div className="section-title">Risk Distribution</div>
           <RiskDistribution data={chartData} />
-        </section>
-        <section className="card">
-          <div className="section-title">Risk Analysis Summary</div>
-          <div className="queue-row">
-            <div>
-              <div style={{ fontWeight: 700 }}>Critical Alerts</div>
-              <div className="muted">Score {criticalThreshold}-100 · STR workflow</div>
-            </div>
-            <div className="metric" style={{ fontSize: "1.4rem" }}>{criticalAlerts.length}</div>
-          </div>
-          <div className="queue-row">
-            <div>
-              <div style={{ fontWeight: 700 }}>High Alerts</div>
-              <div className="muted">Score {highThreshold}-{criticalThreshold - 1} · analyst action required</div>
-            </div>
-            <div className="metric" style={{ fontSize: "1.4rem" }}>{Math.max(highOrCriticalAlerts.length - criticalAlerts.length, 0)}</div>
-          </div>
-          <div className="queue-row">
-            <div>
-              <div style={{ fontWeight: 700 }}>Watchlist (Medium)</div>
-              <div className="muted">Score {mediumThreshold}-{highThreshold - 1} · monitored only</div>
-            </div>
-            <div className="metric" style={{ fontSize: "1.4rem" }}>{chartData.find((c) => c.bucket === `${mediumThreshold}-${highThreshold - 1}`)?.count ?? 0}</div>
-          </div>
         </section>
       </div>
 
