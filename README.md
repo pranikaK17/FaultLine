@@ -160,7 +160,7 @@ The compliance chain that used to take a compliance team **7 days of manual work
 
 ## Built for India. Compliant by Design.
 
-Deployed on **AWS ap-south-1 (Mumbai)**. All data stays inside India at all times — satisfying RBI's data localisation requirement.
+To be deployed on **AWS ap-south-1 (Mumbai)**. All data stays inside India at all times — satisfying RBI's data localisation requirement.
 
 Every automated report is formatted to the exact **FIU-IND FINTRAC specification**. Every threshold is calibrated to **PMLA 2002** requirements. Every dataset is sourced from Indian regulators and Indian payment networks.
 
