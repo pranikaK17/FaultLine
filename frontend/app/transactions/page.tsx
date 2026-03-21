@@ -47,9 +47,9 @@ export default function TransactionsPage() {
   }, [data, sort]);
 
   return (
-    <main className="space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">Transactions</h1>
-      <div className="flex flex-wrap gap-2">
+    <main className="p-6" style={{ height: "100vh", display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <h1 className="text-2xl font-semibold shrink-0">Transactions</h1>
+      <div className="flex flex-wrap gap-2 shrink-0">
         <input className="rounded border p-2 text-sm" placeholder="Search tx_id or account_id" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select className="rounded border p-2 text-sm" value={risk} onChange={(e) => setRisk(e.target.value)}>
           <option value="all">All levels</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option>
@@ -60,11 +60,13 @@ export default function TransactionsPage() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} /> Flagged only</label>
         <button type="button" className="rounded bg-slate-900 px-3 py-2 text-sm text-white" onClick={() => downloadCsv(filtered)}>Export CSV</button>
       </div>
-      {isLoading ? <p className="text-sm text-slate-600">Loading transactions...</p> : null}
+      {isLoading ? <p className="text-sm text-slate-600 shrink-0">Loading transactions...</p> : null}
 
-      <div className="overflow-auto rounded border" style={{ maxHeight: "calc(100vh - 220px)" }}>
-        <table className="min-w-full text-sm">
-          <thead className="bg-slate-50"><tr><th className="p-2 text-left">tx_id</th><th className="p-2 text-left">bank</th><th className="p-2 text-left">amount</th><th className="p-2 text-left">type</th><th className="p-2 text-left">score</th><th className="p-2 text-left">level</th><th className="p-2 text-left">flagged</th><th className="p-2 text-left">time</th></tr></thead>
+      <div className="overflow-auto rounded border flex-1 bg-white" style={{ minHeight: 0 }}>
+        <table className="min-w-full text-sm relative">
+          <thead className="bg-slate-50 sticky top-0 z-10" style={{ boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
+            <tr><th className="p-2 text-left">tx_id</th><th className="p-2 text-left">bank</th><th className="p-2 text-left">amount</th><th className="p-2 text-left">type</th><th className="p-2 text-left">score</th><th className="p-2 text-left">level</th><th className="p-2 text-left">flagged</th><th className="p-2 text-left">time</th></tr>
+          </thead>
           <tbody>{filtered.map((r) => <tr key={r.tx_id} className="border-t"><td className="p-2">{r.tx_id}</td><td className="p-2">{r.bank_id}</td><td className="p-2">{r.amount_rupees}</td><td className="p-2">{r.tx_type}</td><td className="p-2">{r.final_score}</td><td className="p-2">{r.risk_level}</td><td className="p-2">{r.flagged ? "yes" : "no"}</td><td className="p-2">{new Date(r.tx_timestamp).toLocaleString()}</td></tr>)}</tbody>
         </table>
       </div>
