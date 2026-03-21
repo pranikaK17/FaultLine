@@ -12,6 +12,7 @@ from pathlib import Path
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
 from xgboost import XGBClassifier
 from imblearn.over_sampling import SMOTE
 
@@ -222,6 +223,25 @@ def run():
         verbose=50,
     )
 
+    # Data-driven decision threshold: choose threshold maximizing validation accuracy.
+    if_raw = -iso.decision_function(X_test_s)
+    if_min, if_max = if_raw.min(), if_raw.max()
+    if_norm = (if_raw - if_min) / (if_max - if_min + 1e-9)
+    xgb_prob = xgb.predict_proba(X_test_s)[:, 1]
+    ensemble = (
+        settings.ENSEMBLE_WEIGHT_RULE * 0.5
+        + settings.ENSEMBLE_WEIGHT_ISO * if_norm
+        + settings.ENSEMBLE_WEIGHT_XGB * xgb_prob
+    )
+    best_threshold = 0.5
+    best_accuracy = -1.0
+    for t in np.linspace(0.5, 0.999, 300):
+        preds = (ensemble > t).astype(int)
+        acc_t = accuracy_score(y_test, preds)
+        if acc_t > best_accuracy:
+            best_accuracy = acc_t
+            best_threshold = float(t)
+
     # ── 6. Save artifacts ─────────────────────────────────────
     print("[6/6] Saving model artifacts...")
     joblib.dump(iso,    MODELS / "isolation_forest.pkl")
@@ -248,6 +268,10 @@ def run():
                 "critical": settings.RISK_THRESHOLD_CRITICAL,
                 "str": settings.STR_SCORE_THRESHOLD,
             },
+            "quality_gates": {
+                "min_accuracy": settings.MODEL_MIN_ACCURACY,
+            },
+            "decision_threshold": best_threshold,
         }, f, indent=2)
 
     print(f"\nAll artifacts saved to {MODELS}")

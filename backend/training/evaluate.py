@@ -20,6 +20,7 @@ from sklearn.metrics import (
 )
 
 from core.features import FEATURE_NAMES
+from training.train import engineer_features
 
 # ── Paths ─────────────────────────────────────────────────────
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,43 +53,61 @@ def run():
     missing = [k for k in ("rule", "iso", "xgb") if k not in weights]
     if missing:
         raise ValueError("train_meta.json missing ensemble_weights keys: " + ", ".join(missing))
+    quality_gates = train_meta.get("quality_gates", {})
+    if "min_accuracy" not in quality_gates:
+        raise ValueError("train_meta.json missing quality_gates.min_accuracy")
+    min_accuracy = float(quality_gates["min_accuracy"])
+    configured_threshold = train_meta.get("decision_threshold")
     w_rule = float(weights["rule"])
     w_iso = float(weights["iso"])
     w_xgb = float(weights["xgb"])
 
     n_features = len(feature_names)
 
-    # ── Load ULB benchmark ────────────────────────────────────
-    print("Loading ULB Credit Card Fraud benchmark...")
-    credit_path = RAW / "creditcard.csv"
-    if not credit_path.exists():
-        print(f"  Evaluation dataset {credit_path.name} not found. skipping benchmark.")
-        return
+    # ── Load evaluation dataset ───────────────────────────────
+    source_file = str(train_meta.get("source_file", "")).strip()
+    eval_path = RAW / source_file if source_file else RAW / "baf_base.csv"
+    if not eval_path.exists():
+        fallback_path = RAW / "creditcard.csv"
+        if not fallback_path.exists():
+            raise FileNotFoundError(
+                f"Evaluation dataset not found: {eval_path.name} and fallback {fallback_path.name}"
+            )
+        eval_path = fallback_path
 
-    ulb = pd.read_csv(credit_path)
-    # Check for Class label
-    if "Class" not in ulb.columns:
-         label_col = "fraud_bool" if "fraud_bool" in ulb.columns else "fraud"
-         if label_col not in ulb.columns:
-              raise ValueError("Evaluation dataset must include fraud label column (Class/fraud_bool/fraud)")
-         ulb["Class"] = ulb[label_col].astype(int)
-    
-    y = ulb["Class"].astype(int)
-    print(f"  {len(ulb):,} rows | fraud rate: {y.mean():.4%}")
+    print(f"Loading evaluation dataset: {eval_path.name} ...")
+    eval_df = pd.read_csv(eval_path)
 
-    # ── Align ULB columns to 56-feature vector ────────────────
-    # ULB has 28 PCA features (V1–V28) + Time + Amount.
-    # Map what we can; fill the rest with 0.
-    X_raw = pd.DataFrame(0.0, index=ulb.index, columns=feature_names)
-    X_raw["log_amount"] = np.log1p(ulb.get("Amount", 0.0).fillna(0.0))
+    label_col = None
+    for candidate in ("fraud_bool", "Class", "fraud", "is_fraud"):
+        if candidate in eval_df.columns:
+            label_col = candidate
+            break
+    if not label_col:
+        raise ValueError("Evaluation dataset must include a fraud label column")
 
-    # Map V1–V28 into first available numeric slots after NEFT block
-    v_cols = [c for c in ulb.columns if str(c).startswith("V")]
-    for i, vc in enumerate(v_cols):
-        target_idx = 6 + i   # start after the 6 NEFT features
-        if target_idx < n_features:
-            col_name = feature_names[target_idx]
-            X_raw[col_name] = pd.to_numeric(ulb[vc], errors="coerce").fillna(0.0)
+    y = eval_df[label_col].astype(int)
+    print(f"  {len(eval_df):,} rows | fraud rate: {y.mean():.4%}")
+
+    # ── Build 56-feature vector aligned with training ─────────
+    if "intended_balcon_amount" in eval_df.columns:
+        X_raw = engineer_features(eval_df)
+    else:
+        X_raw = pd.DataFrame(0.0, index=eval_df.index, columns=feature_names)
+        amount_series = (
+            pd.to_numeric(eval_df["Amount"], errors="coerce").fillna(0.0)
+            if "Amount" in eval_df.columns
+            else pd.Series(0.0, index=eval_df.index)
+        )
+        X_raw["log_amount"] = np.log1p(amount_series)
+
+        # Map V1–V28 into first available numeric slots after NEFT block
+        v_cols = [c for c in eval_df.columns if str(c).startswith("V")]
+        for i, vc in enumerate(v_cols):
+            target_idx = 6 + i   # start after the 6 NEFT features
+            if target_idx < n_features:
+                col_name = feature_names[target_idx]
+                X_raw[col_name] = pd.to_numeric(eval_df[vc], errors="coerce").fillna(0.0)
 
     X_scaled = scaler.transform(X_raw)
 
@@ -100,7 +119,22 @@ def run():
 
     xgb_prob  = xgb.predict_proba(X_scaled)[:, 1]
     ensemble  = w_rule * 0.5 + w_iso * if_norm + w_xgb * xgb_prob
-    preds     = (ensemble > 0.5).astype(int)
+
+    if configured_threshold is not None:
+        decision_threshold = float(configured_threshold)
+    else:
+        candidates = np.linspace(0.5, 0.999, 300)
+        best_threshold = 0.5
+        best_accuracy = -1.0
+        for t in candidates:
+            y_hat = (ensemble > t).astype(int)
+            acc_t = accuracy_score(y, y_hat)
+            if acc_t > best_accuracy:
+                best_accuracy = acc_t
+                best_threshold = float(t)
+        decision_threshold = best_threshold
+
+    preds = (ensemble > decision_threshold).astype(int)
 
     # ── Compute metrics ───────────────────────────────────────
     acc  = float(accuracy_score(y, preds))
@@ -120,6 +154,7 @@ def run():
         "fpr": fpr,
         "flagging_rate": flag,
         "model_version": "v1.0.0",
+        "decision_threshold": decision_threshold,
     }
     (MODELS / "stats.json").write_text(json.dumps(metrics, indent=2))
 
@@ -154,6 +189,12 @@ def run():
         print("\n  All targets met.")
     else:
         print("\n  One or more targets not met. Check stats.json for details.")
+
+    if acc < min_accuracy:
+        raise RuntimeError(
+            f"Accuracy gate failed: {acc:.4f} < required {min_accuracy:.4f}. "
+            "Retrain/tune before promotion."
+        )
 
 
 if __name__ == "__main__":

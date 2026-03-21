@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     ENSEMBLE_WEIGHT_ISO: float = 0.25
     ENSEMBLE_WEIGHT_XGB: float = 0.40
 
+    # Model quality gate
+    MODEL_MIN_ACCURACY: float = 0.75
+
     # Compliance
     CTR_CASH_THRESHOLD_INR: int = 1_000_000
     STR_SCORE_THRESHOLD: int = 75

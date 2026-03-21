@@ -17,6 +17,7 @@ class ModelRuntimeConfig:
     threshold_high: int
     threshold_critical: int
     threshold_str: int
+    min_accuracy: float
 
 
 def _models_dir() -> Path:
@@ -46,6 +47,9 @@ def load_runtime_config() -> ModelRuntimeConfig:
     for key in ("medium", "high", "critical", "str"):
         if key not in thresholds:
             missing.append(f"risk_thresholds.{key}")
+    quality_gates = train_meta.get("quality_gates") or {}
+    if "min_accuracy" not in quality_gates:
+        missing.append("quality_gates.min_accuracy")
 
     if missing:
         raise ValueError(
@@ -62,4 +66,5 @@ def load_runtime_config() -> ModelRuntimeConfig:
         threshold_high=int(thresholds["high"]),
         threshold_critical=int(thresholds["critical"]),
         threshold_str=int(thresholds["str"]),
+        min_accuracy=float(quality_gates["min_accuracy"]),
     )

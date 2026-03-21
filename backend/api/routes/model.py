@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
@@ -18,15 +17,16 @@ def _backend_root() -> Path:
 @router.get("/stats", dependencies=[Depends(require_analyst)])
 async def stats(db: AsyncSession = Depends(get_db)):
     runtime = load_runtime_config()
+    decision_threshold = runtime.threshold_high
     
     query = select(
         func.count().label("total"),
         func.sum(case((RiskScore.tx_id.startswith("SCAM"), 1), else_=0)).label("actual_scam"),
-        func.sum(case((RiskScore.final_score >= 25, 1), else_=0)).label("predicted_scam"),
-        func.sum(case((RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score >= 25), 1), else_=0)).label("tp"),
-        func.sum(case((~RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score >= 25), 1), else_=0)).label("fp"),
-        func.sum(case((~RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score < 25), 1), else_=0)).label("tn"),
-        func.sum(case((RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score < 25), 1), else_=0)).label("fn"),
+        func.sum(case((RiskScore.final_score >= decision_threshold, 1), else_=0)).label("predicted_scam"),
+        func.sum(case((RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score >= decision_threshold), 1), else_=0)).label("tp"),
+        func.sum(case((~RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score >= decision_threshold), 1), else_=0)).label("fp"),
+        func.sum(case((~RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score < decision_threshold), 1), else_=0)).label("tn"),
+        func.sum(case((RiskScore.tx_id.startswith("SCAM") & (RiskScore.final_score < decision_threshold), 1), else_=0)).label("fn"),
     )
     result = await db.execute(query)
     row = result.fetchone()
@@ -57,6 +57,10 @@ async def stats(db: AsyncSession = Depends(get_db)):
         "fpr": float(fpr),
         "flagging_rate": float(flagging_rate),
         "model_version": runtime.model_version + "-live",
+        "accuracy_gate": {
+            "minimum": runtime.min_accuracy,
+            "passed": bool(accuracy >= runtime.min_accuracy),
+        },
         "runtime_config": {
             "feature_count": runtime.feature_count,
             "thresholds": {
