@@ -41,9 +41,14 @@ class Settings(BaseSettings):
     SCALER_PATH: str = "models/scaler.pkl"
 
     # Scoring thresholds
-    RISK_THRESHOLD_MEDIUM: int = 60
-    RISK_THRESHOLD_HIGH: int = 75
-    RISK_THRESHOLD_CRITICAL: int = 90
+    RISK_THRESHOLD_MEDIUM: int = 25
+    RISK_THRESHOLD_HIGH: int = 50
+    RISK_THRESHOLD_CRITICAL: int = 75
+
+    # Ensemble weights (persisted into train_meta and used at runtime)
+    ENSEMBLE_WEIGHT_RULE: float = 0.35
+    ENSEMBLE_WEIGHT_ISO: float = 0.25
+    ENSEMBLE_WEIGHT_XGB: float = 0.40
 
     # Compliance
     CTR_CASH_THRESHOLD_INR: int = 1_000_000

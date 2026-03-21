@@ -15,6 +15,7 @@ from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
 from imblearn.over_sampling import SMOTE
 
+from config import settings
 from core.features import FEATURE_NAMES
 
 # ── Paths ─────────────────────────────────────────────────────
@@ -235,6 +236,18 @@ def run():
             "test_rows": int(len(X_test)),
             "feature_count": len(FEATURE_NAMES),
             "source_file": baf_path.name,
+            "model_version": settings.MODEL_VERSION,
+            "ensemble_weights": {
+                "rule": settings.ENSEMBLE_WEIGHT_RULE,
+                "iso": settings.ENSEMBLE_WEIGHT_ISO,
+                "xgb": settings.ENSEMBLE_WEIGHT_XGB,
+            },
+            "risk_thresholds": {
+                "medium": settings.RISK_THRESHOLD_MEDIUM,
+                "high": settings.RISK_THRESHOLD_HIGH,
+                "critical": settings.RISK_THRESHOLD_CRITICAL,
+                "str": settings.STR_SCORE_THRESHOLD,
+            },
         }, f, indent=2)
 
     print(f"\nAll artifacts saved to {MODELS}")

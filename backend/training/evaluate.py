@@ -44,6 +44,18 @@ def run():
     with feat_path.open() as f:
         feature_names = json.load(f)
 
+    train_meta_path = MODELS / "train_meta.json"
+    if not train_meta_path.exists():
+        raise FileNotFoundError("Missing train_meta.json; run train.py first.")
+    train_meta = json.loads(train_meta_path.read_text())
+    weights = train_meta.get("ensemble_weights", {})
+    missing = [k for k in ("rule", "iso", "xgb") if k not in weights]
+    if missing:
+        raise ValueError("train_meta.json missing ensemble_weights keys: " + ", ".join(missing))
+    w_rule = float(weights["rule"])
+    w_iso = float(weights["iso"])
+    w_xgb = float(weights["xgb"])
+
     n_features = len(feature_names)
 
     # ── Load ULB benchmark ────────────────────────────────────
@@ -81,14 +93,13 @@ def run():
     X_scaled = scaler.transform(X_raw)
 
     # ── Score with ensemble ───────────────────────────────────
-    # Weights from PRD: rule=35%, IF=25%, XGB=40%
     # Rule layer = 0.5 baseline here (no live CBS data)
     if_raw  = -iso.decision_function(X_scaled)
     if_min, if_max = if_raw.min(), if_raw.max()
     if_norm = (if_raw - if_min) / (if_max - if_min + 1e-9)
 
     xgb_prob  = xgb.predict_proba(X_scaled)[:, 1]
-    ensemble  = 0.35 * 0.5 + 0.25 * if_norm + 0.40 * xgb_prob
+    ensemble  = w_rule * 0.5 + w_iso * if_norm + w_xgb * xgb_prob
     preds     = (ensemble > 0.5).astype(int)
 
     # ── Compute metrics ───────────────────────────────────────

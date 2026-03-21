@@ -108,6 +108,20 @@ const MOCK_MODEL_STATS: ModelStats = {
   fpr: 0.008,
   flagging_rate: 0.009,
   model_version: "faultline-v1.0",
+  runtime_config: {
+    feature_count: 56,
+    thresholds: {
+      medium: 25,
+      high: 50,
+      critical: 75,
+      str: 75,
+    },
+    weights: {
+      rule: 0.35,
+      iso: 0.25,
+      xgb: 0.4,
+    },
+  },
 };
 
 const MOCK_TRANSACTIONS: TransactionExplorerRow[] = Array.from({ length: 40 }).map((_, i) => {
@@ -121,7 +135,7 @@ const MOCK_TRANSACTIONS: TransactionExplorerRow[] = Array.from({ length: 40 }).m
     tx_type: i % 3 ? "UPI" : "NEFT",
     final_score: score,
     risk_level: level,
-    flagged: score >= 25,
+    flagged: score >= 50,
     tx_timestamp: new Date(Date.now() - i * 1000 * 60 * 10).toISOString(),
   };
 });

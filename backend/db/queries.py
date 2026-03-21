@@ -8,6 +8,7 @@ from sqlalchemy import and_, desc, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models import AlertSummary, RiskLevel, RiskResult, TransactionInput
+from core.model_runtime import load_runtime_config
 from db.postgres import (
     Alert,
     AuditLog,
@@ -68,11 +69,12 @@ async def save_score(db: AsyncSession, tx_id: str, result: RiskResult) -> UUID:
 
 
 def _severity_from_score(score: int) -> str:
-    if score >= 75:
+    runtime = load_runtime_config()
+    if score >= runtime.threshold_critical:
         return RiskLevel.CRITICAL.value
-    if score >= 50:
+    if score >= runtime.threshold_high:
         return RiskLevel.HIGH.value
-    if score >= 25:
+    if score >= runtime.threshold_medium:
         return RiskLevel.MEDIUM.value
     return RiskLevel.LOW.value
 
@@ -263,6 +265,7 @@ async def list_scored_transactions(
     page: int,
     page_size: int,
 ) -> list[dict[str, Any]]:
+    runtime = load_runtime_config()
     q = (
         select(Transaction, RiskScore)
         .join(RiskScore, RiskScore.tx_id == Transaction.tx_id, isouter=True)
@@ -276,7 +279,7 @@ async def list_scored_transactions(
     if risk_level and risk_level != "all":
         q = q.where(RiskScore.risk_level == risk_level)
     if flagged_only:
-        q = q.where(RiskScore.final_score >= 25)
+        q = q.where(RiskScore.final_score >= runtime.threshold_high)
 
     q = q.offset((max(page, 1) - 1) * page_size).limit(page_size)
     rows = (await db.execute(q)).all()
@@ -290,7 +293,7 @@ async def list_scored_transactions(
             "tx_type": tx.tx_type,
             "final_score": score.final_score if score else 0,
             "risk_level": score.risk_level if score else "low",
-            "flagged": bool(score and score.final_score >= 25),
+            "flagged": bool(score and score.final_score >= runtime.threshold_high),
             "tx_timestamp": tx.tx_timestamp.isoformat(),
         }
         for tx, score in rows

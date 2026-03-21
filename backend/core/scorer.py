@@ -10,6 +10,7 @@ import numpy as np
 
 from config import settings
 from core.features import FEATURE_NAMES, FeatureEngineer
+from core.model_runtime import load_runtime_config
 from core.models import FactorContribution, RiskLevel, RiskResult, TransactionInput
 from core.rules import RuleEngine
 
@@ -24,7 +25,16 @@ class EnsembleScorer:
         self.xgb = None
         self.scaler = None
         self.feature_names = FEATURE_NAMES
-        self.model_version = settings.MODEL_VERSION
+        runtime = load_runtime_config()
+        self.model_version = runtime.model_version
+        self.weight_rule = runtime.weight_rule
+        self.weight_iso = runtime.weight_iso
+        self.weight_xgb = runtime.weight_xgb
+        self.threshold_medium = runtime.threshold_medium
+        self.threshold_high = runtime.threshold_high
+        self.threshold_critical = runtime.threshold_critical
+        self.threshold_str = runtime.threshold_str
+        self.trained_feature_count = runtime.feature_count
         self._load_models()
 
     def _resolve_model_path(self, path_like: str) -> Path:
@@ -53,13 +63,12 @@ class EnsembleScorer:
         except Exception as exc:
             logger.warning("Model artifacts unavailable, entering stub mode: %s", exc)
 
-    @staticmethod
-    def _level(score: int) -> RiskLevel:
-        if score >= settings.RISK_THRESHOLD_CRITICAL:
+    def _risk_level(self, score: int) -> RiskLevel:
+        if score >= self.threshold_critical:
             return RiskLevel.CRITICAL
-        if score >= settings.RISK_THRESHOLD_HIGH:
+        if score >= self.threshold_high:
             return RiskLevel.HIGH
-        if score >= settings.RISK_THRESHOLD_MEDIUM:
+        if score >= self.threshold_medium:
             return RiskLevel.MEDIUM
         return RiskLevel.LOW
 
@@ -67,6 +76,10 @@ class EnsembleScorer:
         rule_score, rule_factors, rule_reasons = self.rule_engine.score(tx, enriched)
 
         vector = self.feature_engineer.build_vector(tx, enriched)
+        if self.trained_feature_count and len(vector) != self.trained_feature_count:
+            raise ValueError(
+                f"Feature vector length mismatch: got {len(vector)}, trained with {self.trained_feature_count}"
+            )
         X = np.array(vector, dtype=float).reshape(1, -1)
 
         if self.scaler is not None:
@@ -93,10 +106,16 @@ class EnsembleScorer:
                 100,
                 max(
                     0,
-                    round(rule_score * 0.35 + iso_score * 0.25 + (xgb_prob * 100.0) * 0.40 + graph_bonus),
+                    round(
+                        rule_score * self.weight_rule
+                        + iso_score * self.weight_iso
+                        + (xgb_prob * 100.0) * self.weight_xgb
+                        + graph_bonus
+                    ),
                 ),
             )
         )
+        risk_level = self._risk_level(final_score)
 
         factors: list[FactorContribution] = list(rule_factors)
         factors.append(
@@ -125,16 +144,35 @@ class EnsembleScorer:
         )
 
         reasons = list(rule_reasons)
+        reasons.append(
+            "Weighted score breakdown: "
+            f"Rule {rule_score:.1f}*{self.weight_rule:.2f} + "
+            f"IF {iso_score:.1f}*{self.weight_iso:.2f} + "
+            f"XGB {(xgb_prob*100):.1f}*{self.weight_xgb:.2f} + Graph {graph_bonus}"
+        )
         if model_ready:
             reasons.append(f"Isolation Forest anomaly contribution: {iso_score:.1f}/100")
             reasons.append(f"XGBoost fraud probability: {xgb_prob*100:.1f}%")
         else:
             reasons.append("ML model artifacts not loaded; operating with rule-engine-first scoring")
 
+        if risk_level == RiskLevel.LOW:
+            reasons.append(f"Risk action: auto-clear (0-{self.threshold_medium-1})")
+        elif risk_level == RiskLevel.MEDIUM:
+            reasons.append(
+                f"Risk action: monitor/watchlist only ({self.threshold_medium}-{self.threshold_high-1})"
+            )
+        elif risk_level == RiskLevel.HIGH:
+            reasons.append(
+                f"Risk action: analyst alert required ({self.threshold_high}-{self.threshold_critical-1})"
+            )
+        else:
+            reasons.append(f"Risk action: critical alert + STR workflow ({self.threshold_critical}-100)")
+
         return RiskResult(
             tx_id=tx.tx_id,
             final_score=final_score,
-            risk_level=self._level(final_score),
+            risk_level=risk_level,
             rule_score=int(round(rule_score)),
             iso_score=iso_score,
             xgb_probability=xgb_prob,

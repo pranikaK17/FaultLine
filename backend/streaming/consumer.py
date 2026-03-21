@@ -68,7 +68,7 @@ async def run_consumer(scorer) -> None:
                     await incr_velocity(tx.account_id, tx.bank_id, tx.amount_paise)
 
                     alert_id = None
-                    if result.final_score >= settings.RISK_THRESHOLD_MEDIUM:
+                    if result.final_score >= scorer.threshold_high:
                         alert_id = await create_alert(db, tx, result)
                         await publish_alert(
                             tx.bank_id,
@@ -81,7 +81,7 @@ async def run_consumer(scorer) -> None:
                             },
                         )
 
-                    if result.final_score >= settings.STR_SCORE_THRESHOLD:
+                    if result.final_score >= scorer.threshold_str:
                         await ComplianceEngine().evaluate(db, tx, result, alert_id)
 
                     await db.commit()

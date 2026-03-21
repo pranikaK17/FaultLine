@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
 from api.deps import require_analyst
+from core.model_runtime import load_runtime_config
 
 router = APIRouter()
 
@@ -13,18 +14,42 @@ def _backend_root() -> Path:
 
 @router.get("/stats", dependencies=[Depends(require_analyst)])
 async def stats():
+    runtime = load_runtime_config()
     stats_path = _backend_root() / "models" / "stats.json"
     if stats_path.exists():
-        return json.loads(stats_path.read_text())
+        stats = json.loads(stats_path.read_text())
+        stats["runtime_config"] = {
+            "feature_count": runtime.feature_count,
+            "thresholds": {
+                "medium": runtime.threshold_medium,
+                "high": runtime.threshold_high,
+                "critical": runtime.threshold_critical,
+                "str": runtime.threshold_str,
+            },
+            "weights": {
+                "rule": runtime.weight_rule,
+                "iso": runtime.weight_iso,
+                "xgb": runtime.weight_xgb,
+            },
+        }
+        return stats
     return {
-        "accuracy": 0.992,
-        "precision": 0.987,
-        "recall": 0.971,
-        "f1": 0.974,
-        "auc_roc": 0.991,
-        "fpr": 0.008,
-        "flagging_rate": 0.01,
-        "model_version": "untrained",
+        "model_version": runtime.model_version,
+        "status": "missing_stats_artifact",
+        "runtime_config": {
+            "feature_count": runtime.feature_count,
+            "thresholds": {
+                "medium": runtime.threshold_medium,
+                "high": runtime.threshold_high,
+                "critical": runtime.threshold_critical,
+                "str": runtime.threshold_str,
+            },
+            "weights": {
+                "rule": runtime.weight_rule,
+                "iso": runtime.weight_iso,
+                "xgb": runtime.weight_xgb,
+            },
+        },
     }
 
 

@@ -106,14 +106,29 @@ export interface UPICategoryBaseline {
 }
 
 export interface ModelStats {
-  accuracy: number;
-  precision: number;
-  recall: number;
-  f1: number;
-  auc_roc: number;
-  fpr: number;
-  flagging_rate: number;
+  accuracy?: number;
+  precision?: number;
+  recall?: number;
+  f1?: number;
+  auc_roc?: number;
+  fpr?: number;
+  flagging_rate?: number;
   model_version: string;
+  status?: string;
+  runtime_config?: {
+    feature_count: number;
+    thresholds: {
+      medium: number;
+      high: number;
+      critical: number;
+      str: number;
+    };
+    weights: {
+      rule: number;
+      iso: number;
+      xgb: number;
+    };
+  };
 }
 
 export interface ModelFeatureImportance {

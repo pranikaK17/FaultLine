@@ -32,11 +32,13 @@ async def _enrich_and_score(tx: TransactionInput, request: Request, db: AsyncSes
     await save_score(db, tx.tx_id, result)
     await incr_velocity(tx.account_id, tx.bank_id, tx.amount_paise)
 
-    if result.final_score >= 25:
+    high_threshold = request.app.state.scorer.threshold_high
+    if result.final_score >= high_threshold:
         await create_alert(db, tx, result)
         await publish_alert(tx.bank_id, {"tx_id": tx.tx_id, "score": result.final_score, "level": result.risk_level.value})
 
-    if result.final_score >= 75:
+    str_threshold = request.app.state.scorer.threshold_str
+    if result.final_score >= str_threshold:
         from compliance.engine import ComplianceEngine
         await ComplianceEngine().evaluate(db, tx, result, None)
 

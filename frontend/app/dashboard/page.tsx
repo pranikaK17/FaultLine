@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import CategoryDonut from "@/components/charts/CategoryDonut";
 import RiskDistribution from "@/components/charts/RiskDistribution";
 import { useAlerts } from "@/hooks/useAlerts";
 import { useWebSocket } from "@/hooks/useWebSocket";
@@ -31,6 +30,10 @@ export default function DashboardPage() {
     queryKey: ["model-stats"],
     queryFn: getModelStats,
   });
+  const thresholds = modelStats?.runtime_config?.thresholds;
+  const mediumThreshold = thresholds?.medium ?? 25;
+  const highThreshold = thresholds?.high ?? 50;
+  const criticalThreshold = thresholds?.critical ?? 75;
   const { data: alerts = [] } = useAlerts({ status: "all", page: 1, page_size: 200 });
   const { data: recentTx = [] } = useQuery({
     queryKey: ["dashboard-transactions"],
@@ -55,27 +58,33 @@ export default function DashboardPage() {
 
   const openAlerts = useMemo(() => alerts.filter((a) => a.status !== "resolved"), [alerts]);
   const assignedAlerts = useMemo(() => alerts.filter((a) => a.status === "assigned"), [alerts]);
+  const highOrCriticalAlerts = useMemo(
+    () => alerts.filter((a) => ["high", "critical"].includes(a.severity)),
+    [alerts]
+  );
+  const criticalAlerts = useMemo(() => alerts.filter((a) => a.severity === "critical"), [alerts]);
 
   const chartData = useMemo(() => {
-    const buckets = { "0-24": 0, "25-49": 0, "50-74": 0, "75-100": 0 };
+    const lowLabel = `0-${mediumThreshold - 1}`;
+    const mediumLabel = `${mediumThreshold}-${highThreshold - 1}`;
+    const highLabel = `${highThreshold}-${criticalThreshold - 1}`;
+    const criticalLabel = `${criticalThreshold}-100`;
+    const buckets: Record<string, number> = {
+      [lowLabel]: 0,
+      [mediumLabel]: 0,
+      [highLabel]: 0,
+      [criticalLabel]: 0,
+    };
+
     for (const t of recentTx) {
       const s = t.final_score;
-      if (s < 25) buckets["0-24"] += 1;
-      else if (s < 50) buckets["25-49"] += 1;
-      else if (s < 75) buckets["50-74"] += 1;
-      else buckets["75-100"] += 1;
+      if (s < mediumThreshold) buckets[lowLabel] += 1;
+      else if (s < highThreshold) buckets[mediumLabel] += 1;
+      else if (s < criticalThreshold) buckets[highLabel] += 1;
+      else buckets[criticalLabel] += 1;
     }
     return Object.entries(buckets).map(([bucket, count]) => ({ bucket, count }));
-  }, [recentTx]);
-
-  const donutData = useMemo(() => {
-    const byType = new Map<string, number>();
-    for (const t of recentTx) {
-      byType.set(t.tx_type.toLowerCase(), (byType.get(t.tx_type.toLowerCase()) ?? 0) + 1);
-    }
-    const entries = Array.from(byType.entries()).map(([name, value]) => ({ name, value }));
-    return entries.length ? entries : [{ name: "none", value: 1 }];
-  }, [recentTx]);
+  }, [recentTx, mediumThreshold, highThreshold, criticalThreshold]);
 
   return (
     <>
@@ -87,8 +96,8 @@ export default function DashboardPage() {
         </section>
         <section className="card">
           <div className="muted">Flagged Alerts</div>
-          <div className="metric">{openAlerts.length}</div>
-          <div className="muted">Risk score greater than or equal to 25 today</div>
+          <div className="metric">{highOrCriticalAlerts.length}</div>
+          <div className="muted">High/Critical fraud alerts (score greater than or equal to {highThreshold})</div>
         </section>
         <section className="card">
           <div className="muted">Alerts Under Review</div>
@@ -108,8 +117,28 @@ export default function DashboardPage() {
           <RiskDistribution data={chartData} />
         </section>
         <section className="card">
-          <div className="section-title">Alert Categories</div>
-          <CategoryDonut data={donutData} />
+          <div className="section-title">Risk Analysis Summary</div>
+          <div className="queue-row">
+            <div>
+              <div style={{ fontWeight: 700 }}>Critical Alerts</div>
+              <div className="muted">Score {criticalThreshold}-100 · STR workflow</div>
+            </div>
+            <div className="metric" style={{ fontSize: "1.4rem" }}>{criticalAlerts.length}</div>
+          </div>
+          <div className="queue-row">
+            <div>
+              <div style={{ fontWeight: 700 }}>High Alerts</div>
+              <div className="muted">Score {highThreshold}-{criticalThreshold - 1} · analyst action required</div>
+            </div>
+            <div className="metric" style={{ fontSize: "1.4rem" }}>{Math.max(highOrCriticalAlerts.length - criticalAlerts.length, 0)}</div>
+          </div>
+          <div className="queue-row">
+            <div>
+              <div style={{ fontWeight: 700 }}>Watchlist (Medium)</div>
+              <div className="muted">Score {mediumThreshold}-{highThreshold - 1} · monitored only</div>
+            </div>
+            <div className="metric" style={{ fontSize: "1.4rem" }}>{chartData.find((c) => c.bucket === `${mediumThreshold}-${highThreshold - 1}`)?.count ?? 0}</div>
+          </div>
         </section>
       </div>
 
