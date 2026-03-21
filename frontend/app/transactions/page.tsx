@@ -49,16 +49,18 @@ export default function TransactionsPage() {
   return (
     <div className="flex flex-col gap-4 flex-1" style={{ minHeight: 0 }}>
       <h1 className="text-2xl font-semibold shrink-0">Transactions</h1>
-      <div className="flex flex-wrap gap-2 shrink-0">
-        <input className="rounded border p-2 text-sm" placeholder="Search tx_id or account_id" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select className="rounded border p-2 text-sm" value={risk} onChange={(e) => setRisk(e.target.value)}>
+      <div className="flex flex-wrap shrink-0 items-center">
+        <input className="chip" style={{ outline: 'none', minWidth: '200px', marginRight: '1.2rem', marginBottom: '0.5rem' }} placeholder="Search tx_id or account_id" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select className="chip" style={{ outline: 'none', marginRight: '1.2rem', marginBottom: '0.5rem' }} value={risk} onChange={(e) => setRisk(e.target.value)}>
           <option value="all">All levels</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option>
         </select>
-        <select className="rounded border p-2 text-sm" value={sort} onChange={(e) => setSort(e.target.value)}>
+        <select className="chip" style={{ outline: 'none', marginRight: '1.2rem', marginBottom: '0.5rem' }} value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="final_score_desc">Sort by score</option><option value="time_desc">Sort by time</option><option value="amount_desc">Sort by amount</option>
         </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} /> Flagged only</label>
-        <button type="button" className="rounded bg-slate-900 px-3 py-2 text-sm text-white" onClick={() => downloadCsv(filtered)}>Export CSV</button>
+        <label className="chip flex items-center gap-2 cursor-pointer" style={{ margin: 0, marginRight: '1.2rem', marginBottom: '0.5rem' }}>
+          <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} /> Flagged only
+        </label>
+        <button type="button" className="btn mb-2" style={{ marginLeft: 'auto' }} onClick={() => downloadCsv(filtered)}>Export CSV</button>
       </div>
       {isLoading ? <p className="text-sm text-slate-600 shrink-0">Loading transactions...</p> : null}
 
