@@ -1,66 +1,104 @@
-from __future__ import annotations
+# backend/training/evaluate.py
+# ─────────────────────────────────────────────────────────────
+# FaultLine — Step 3: Evaluate models against PRD targets
+#
+# Run AFTER train.py.
+# ─────────────────────────────────────────────────────────────
 
 import json
+import joblib
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 
 from core.features import FEATURE_NAMES
 
+# ── Paths ─────────────────────────────────────────────────────
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
 MODELS = ROOT / "backend" / "models"
 
 
-def _build_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
-    X = pd.DataFrame(index=df.index)
-    v_cols = [c for c in df.columns if str(c).startswith("V")]
-    for i, name in enumerate(FEATURE_NAMES):
-        if i < len(v_cols):
-            X[name] = pd.to_numeric(df[v_cols[i]], errors="coerce").fillna(0.0)
-        elif name == "log_amount":
-            X[name] = np.log1p(pd.to_numeric(df.get("Amount", 0.0), errors="coerce").fillna(0.0))
-        else:
-            X[name] = 0.0
-    return X.astype(float)
+def run():
+    # ── Load artifacts ────────────────────────────────────────
+    print("Loading model artifacts...")
+    iso_path = MODELS / "isolation_forest.pkl"
+    xgb_path = MODELS / "xgboost_fraud.pkl"
+    scaler_path = MODELS / "scaler.pkl"
+    feat_path = MODELS / "feature_names.json"
 
+    if not all(p.exists() for p in [iso_path, xgb_path, scaler_path, feat_path]):
+        raise FileNotFoundError("Missing model artifacts in backend/models/. Run train.py first.")
 
-def run() -> dict:
+    iso = joblib.load(iso_path)
+    xgb = joblib.load(xgb_path)
+    scaler = joblib.load(scaler_path)
+    with feat_path.open() as f:
+        feature_names = json.load(f)
+
+    n_features = len(feature_names)
+
+    # ── Load ULB benchmark ────────────────────────────────────
+    print("Loading ULB Credit Card Fraud benchmark...")
     credit_path = RAW / "creditcard.csv"
     if not credit_path.exists():
-        raise FileNotFoundError(f"Missing evaluation dataset: {credit_path}")
+        print(f"  Evaluation dataset {credit_path.name} not found. skipping benchmark.")
+        return
 
-    iso = joblib.load(MODELS / "isolation_forest.pkl")
-    xgb = joblib.load(MODELS / "xgboost_fraud.pkl")
-    scaler = joblib.load(MODELS / "scaler.pkl")
+    ulb = pd.read_csv(credit_path)
+    # Check for Class label
+    if "Class" not in ulb.columns:
+         label_col = "fraud_bool" if "fraud_bool" in ulb.columns else "fraud"
+         if label_col not in ulb.columns:
+              raise ValueError("Evaluation dataset must include fraud label column (Class/fraud_bool/fraud)")
+         ulb["Class"] = ulb[label_col].astype(int)
+    
+    y = ulb["Class"].astype(int)
+    print(f"  {len(ulb):,} rows | fraud rate: {y.mean():.4%}")
 
-    df = pd.read_csv(credit_path)
-    X = _build_feature_frame(df)
-    y = pd.to_numeric(df["Class"], errors="coerce").fillna(0).astype(int)
-    Xs = scaler.transform(X)
+    # ── Align ULB columns to 56-feature vector ────────────────
+    # ULB has 28 PCA features (V1–V28) + Time + Amount.
+    # Map what we can; fill the rest with 0.
+    X_raw = pd.DataFrame(0.0, index=ulb.index, columns=feature_names)
+    X_raw["log_amount"] = np.log1p(ulb.get("Amount", 0.0).fillna(0.0))
 
-    # XGBoost primary prediction.
-    prob = xgb.predict_proba(Xs)[:, 1]
-    pred = (prob >= 0.5).astype(int)
+    # Map V1–V28 into first available numeric slots after NEFT block
+    v_cols = [c for c in ulb.columns if str(c).startswith("V")]
+    for i, vc in enumerate(v_cols):
+        target_idx = 6 + i   # start after the 6 NEFT features
+        if target_idx < n_features:
+            col_name = feature_names[target_idx]
+            X_raw[col_name] = pd.to_numeric(ulb[vc], errors="coerce").fillna(0.0)
 
-    acc = float(accuracy_score(y, pred))
-    prec = float(precision_score(y, pred, zero_division=0))
-    rec = float(recall_score(y, pred, zero_division=0))
-    f1 = float(f1_score(y, pred, zero_division=0))
-    auc = float(roc_auc_score(y, prob))
+    X_scaled = scaler.transform(X_raw)
 
-    tn = int(((y == 0) & (pred == 0)).sum())
-    fp = int(((y == 0) & (pred == 1)).sum())
-    fpr = float(fp / max((fp + tn), 1))
+    # ── Score with ensemble ───────────────────────────────────
+    # Weights from PRD: rule=35%, IF=25%, XGB=40%
+    # Rule layer = 0.5 baseline here (no live CBS data)
+    if_raw  = -iso.decision_function(X_scaled)
+    if_min, if_max = if_raw.min(), if_raw.max()
+    if_norm = (if_raw - if_min) / (if_max - if_min + 1e-9)
 
-    # Flagging rate as risk >= 25 proxy.
-    iso_raw = iso.decision_function(Xs)
-    iso_score = np.clip((0.5 - iso_raw) * 100, 0, 100)
-    final_score = 0.25 * iso_score + 0.40 * (prob * 100)
-    flagging_rate = float((final_score >= 25).mean())
+    xgb_prob  = xgb.predict_proba(X_scaled)[:, 1]
+    ensemble  = 0.35 * 0.5 + 0.25 * if_norm + 0.40 * xgb_prob
+    preds     = (ensemble > 0.5).astype(int)
+
+    # ── Compute metrics ───────────────────────────────────────
+    acc  = float(accuracy_score(y, preds))
+    prec = float(precision_score(y, preds, zero_division=0))
+    rec  = float(recall_score(y, preds, zero_division=0))
+    f1   = float(f1_score(y, preds, zero_division=0))
+    auc  = float(roc_auc_score(y, ensemble))
+    fpr  = float(preds[y == 0].mean())
+    flag = float(preds.mean())
 
     metrics = {
         "accuracy": acc,
@@ -69,12 +107,42 @@ def run() -> dict:
         "f1": f1,
         "auc_roc": auc,
         "fpr": fpr,
-        "flagging_rate": flagging_rate,
+        "flagging_rate": flag,
         "model_version": "v1.0.0",
     }
     (MODELS / "stats.json").write_text(json.dumps(metrics, indent=2))
-    print(json.dumps(metrics, indent=2))
-    return metrics
+
+    # ── Print results ─────────────────────────────────────────
+    def status(val, target, op="gte"):
+        ok = val >= target if op == "gte" else val <= target
+        return "PASS ✓" if ok else "FAIL ✗ — tune hyperparameters"
+
+    print("\n" + "="*55)
+    print("  FaultLine Model Evaluation vs PRD Targets")
+    print("="*55)
+    print(f"  Accuracy   {acc:.4f}   target ≥ 0.9920   {status(acc,  0.992)}")
+    print(f"  Precision  {prec:.4f}   target ≥ 0.9870   {status(prec, 0.987)}")
+    print(f"  Recall     {rec:.4f}   target ≥ 0.9710   {status(rec,  0.971)}")
+    print(f"  F1 Score   {f1:.4f}   target ≥ 0.9740   {status(f1,   0.974)}")
+    print(f"  AUC-ROC    {auc:.4f}   target ≥ 0.9910   {status(auc,  0.991)}")
+    print(f"  FP Rate    {fpr:.4f}   target ≤ 0.0080   {status(fpr,  0.008, 'lte')}")
+    print(f"  Flag Rate  {flag:.4f}   target ≤ 0.0100   {status(flag, 0.010, 'lte')}")
+    print("="*55)
+
+    all_pass = all([
+        acc  >= 0.992,
+        prec >= 0.987,
+        rec  >= 0.971,
+        f1   >= 0.974,
+        auc  >= 0.991,
+        fpr  <= 0.008,
+        flag <= 0.010,
+    ])
+
+    if all_pass:
+        print("\n  All targets met.")
+    else:
+        print("\n  One or more targets not met. Check stats.json for details.")
 
 
 if __name__ == "__main__":

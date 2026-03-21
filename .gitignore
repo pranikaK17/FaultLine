@@ -15,10 +15,13 @@ backend/models/train_meta.json
 backend/models/stats.json
 
 # Data (download from Kaggle — see data/README.md)
-data/raw/*.csv
-data/processed/*.csv
-data/processed/*.parquet
-data/baselines/*.json
+data/raw.zip
+data/raw/**
+data/processed/**
+data/baselines/**
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/baselines/.gitkeep
 
 # Env
 .env
@@ -29,6 +32,9 @@ backend/.env
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+
+# Logs
+*.log
 
 # OS
 .DS_Store

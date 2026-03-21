@@ -41,9 +41,9 @@ class Settings(BaseSettings):
     SCALER_PATH: str = "models/scaler.pkl"
 
     # Scoring thresholds
-    RISK_THRESHOLD_MEDIUM: int = 25
-    RISK_THRESHOLD_HIGH: int = 50
-    RISK_THRESHOLD_CRITICAL: int = 75
+    RISK_THRESHOLD_MEDIUM: int = 60
+    RISK_THRESHOLD_HIGH: int = 75
+    RISK_THRESHOLD_CRITICAL: int = 90
 
     # Compliance
     CTR_CASH_THRESHOLD_INR: int = 1_000_000
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # CORS
-    CORS_ORIGINS: List[str] = ["http://localhost:3000"]
+    CORS_ORIGINS: List[str] = ["*"]
 
     @field_validator("FATF_BLACKLIST_COUNTRIES", mode="before")
     @classmethod

@@ -169,7 +169,7 @@ class FeatureEngineer:
             scam_score = min(matches * 10, 30) / 30  # normalise 0-1
 
         month_end_utility = float(
-            tx.upi_category and tx.upi_category.value == "utilities" and ts.day >= 28
+            bool(tx.upi_category and tx.upi_category.value == "utilities" and ts.day >= 28)
         )
 
         f += [

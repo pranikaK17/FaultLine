@@ -1,0 +1,4 @@
+import asyncio
+import scripts.seed_demo_data as sdd
+sdd.TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlYTYzYTJiNC1hOGQxLTRhZWItODhkNy1jNjJkYzA4MmIyYWIiLCJlbWFpbCI6ImFkbWluQGZhdWx0bGluZS5haSIsInJvbGUiOiJhbmFseXN0IiwiZXhwIjoxNzc0MTI1NDU3fQ.UtzuBh3AiKwwFqgNQXpTGj7WjgdD5OA5GtL2A_r387g"
+asyncio.run(sdd.seed())
