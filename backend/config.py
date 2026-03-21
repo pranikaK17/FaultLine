@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     FIU_IND_API_KEY: str = ""
 
     # Rule engine
-    FATF_BLACKLIST_COUNTRIES: str = "KP,IR,MM,YE,SY"
+    FATF_BLACKLIST_COUNTRIES: List[str] = ["KP", "IR", "MM", "YE", "SY"]
     SMURFING_DAILY_TX_THRESHOLD: int = 3
     NEAR_CTR_LOWER_BOUND_INR: int = 950_000
 
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # CORS
-    CORS_ORIGINS: str = "http://localhost:3000"
+    CORS_ORIGINS: List[str] = ["http://localhost:3000"]
 
     @field_validator("FATF_BLACKLIST_COUNTRIES", mode="before")
     @classmethod

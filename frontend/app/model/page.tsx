@@ -1,16 +1,11 @@
 "use client";
 
 import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getModelStats } from "@/lib/api";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-const metrics = [
-  { label: "Accuracy", value: "99.2%" },
-  { label: "Precision", value: "98.7%" },
-  { label: "Recall", value: "97.1%" },
-  { label: "F1 Score", value: "0.974" },
-  { label: "False Positive Rate", value: "0.8%" },
-  { label: "Flagging Rate", value: "0.9%" },
-];
+
 
 const topFeatures = [
   { name: "bank_outward_vol_zscore", score: 0.92 },
@@ -28,14 +23,14 @@ const topFeatures = [
 export default function ModelPage() {
   const { data } = useQuery({ queryKey: ["model-stats"], queryFn: getModelStats });
 
-  const stats = [
-    ["Accuracy", `${((data?.accuracy ?? 0) * 100).toFixed(2)}%`],
-    ["Precision", `${((data?.precision ?? 0) * 100).toFixed(2)}%`],
-    ["Recall", `${((data?.recall ?? 0) * 100).toFixed(2)}%`],
-    ["F1 Score", (data?.f1 ?? 0).toFixed(3)],
-    ["False Positive Rate", `${((data?.fpr ?? 0) * 100).toFixed(2)}%`],
-    ["Flagging Rate", `${((data?.flagging_rate ?? 0) * 100).toFixed(2)}%`],
-  ];
+  const metrics = React.useMemo(() => [
+    { label: "Accuracy", value: `${((data?.accuracy ?? 0) * 100).toFixed(2)}%` },
+    { label: "Precision", value: `${((data?.precision ?? 0) * 100).toFixed(2)}%` },
+    { label: "Recall", value: `${((data?.recall ?? 0) * 100).toFixed(2)}%` },
+    { label: "F1 Score", value: (data?.f1 ?? 0).toFixed(3) },
+    { label: "False Positive Rate", value: `${((data?.fpr ?? 0) * 100).toFixed(2)}%` },
+    { label: "Flagging Rate", value: `${((data?.flagging_rate ?? 0) * 100).toFixed(2)}%` },
+  ], [data]);
 
   return (
     <main className="space-y-5 p-6">

@@ -89,7 +89,7 @@ class AuditLog(Base):
     actor_type  = Column(String, nullable=False)
     actor_id    = Column(String, nullable=True)
     action      = Column(String, nullable=False)
-    metadata    = Column(JSONB, nullable=True)
+    log_metadata = Column(JSONB, nullable=True)
     created_at  = Column(DateTime, default=datetime.utcnow, index=True)
 
 

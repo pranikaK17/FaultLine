@@ -341,7 +341,7 @@ async def write_audit_log(
             actor_type=actor_type,
             actor_id=actor_id,
             action=action,
-            metadata=metadata or {},
+            log_metadata=metadata or {},
         )
     )
     await db.flush()
