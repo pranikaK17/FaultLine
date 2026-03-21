@@ -47,7 +47,7 @@ export default function TransactionsPage() {
   }, [data, sort]);
 
   return (
-    <main className="p-6" style={{ height: "100vh", display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <div className="flex flex-col gap-4 flex-1" style={{ minHeight: 0 }}>
       <h1 className="text-2xl font-semibold shrink-0">Transactions</h1>
       <div className="flex flex-wrap gap-2 shrink-0">
         <input className="rounded border p-2 text-sm" placeholder="Search tx_id or account_id" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -70,7 +70,6 @@ export default function TransactionsPage() {
           <tbody>{filtered.map((r) => <tr key={r.tx_id} className="border-t"><td className="p-2">{r.tx_id}</td><td className="p-2">{r.bank_id}</td><td className="p-2">{r.amount_rupees}</td><td className="p-2">{r.tx_type}</td><td className="p-2">{r.final_score}</td><td className="p-2">{r.risk_level}</td><td className="p-2">{r.flagged ? "yes" : "no"}</td><td className="p-2">{new Date(r.tx_timestamp).toLocaleString()}</td></tr>)}</tbody>
         </table>
       </div>
-
-    </main>
+    </div>
   );
 }
