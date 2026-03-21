@@ -28,7 +28,7 @@ neo4j==5.25.0
 
 # Feature engineering
 holidays==0.57
-pyarrow==17.0.0
+pyarrow==19.0.1
 
 # Auth
 python-jose[cryptography]==3.3.0
