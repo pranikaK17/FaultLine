@@ -24,17 +24,16 @@ export default function TransactionsPage() {
   const [risk, setRisk] = useState("all");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [sort, setSort] = useState("final_score_desc");
-  const [page, setPage] = useState(1);
-  const pageSize = 25;
+  const pageSize = 1000;
 
   const { data = [], isLoading } = useQuery({
-    queryKey: ["transactions", query, risk, flaggedOnly, page],
+    queryKey: ["transactions", query, risk, flaggedOnly],
     queryFn: () =>
       getTransactions({
         query,
         risk_level: risk as "all" | "low" | "medium" | "high" | "critical",
         flagged_only: flaggedOnly,
-        page,
+        page: 1,
         page_size: pageSize,
       }),
   });
@@ -63,18 +62,13 @@ export default function TransactionsPage() {
       </div>
       {isLoading ? <p className="text-sm text-slate-600">Loading transactions...</p> : null}
 
-      <div className="overflow-x-auto rounded border">
+      <div className="overflow-auto rounded border" style={{ maxHeight: "calc(100vh - 220px)" }}>
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50"><tr><th className="p-2 text-left">tx_id</th><th className="p-2 text-left">bank</th><th className="p-2 text-left">amount</th><th className="p-2 text-left">type</th><th className="p-2 text-left">score</th><th className="p-2 text-left">level</th><th className="p-2 text-left">flagged</th><th className="p-2 text-left">time</th></tr></thead>
           <tbody>{filtered.map((r) => <tr key={r.tx_id} className="border-t"><td className="p-2">{r.tx_id}</td><td className="p-2">{r.bank_id}</td><td className="p-2">{r.amount_rupees}</td><td className="p-2">{r.tx_type}</td><td className="p-2">{r.final_score}</td><td className="p-2">{r.risk_level}</td><td className="p-2">{r.flagged ? "yes" : "no"}</td><td className="p-2">{new Date(r.tx_timestamp).toLocaleString()}</td></tr>)}</tbody>
         </table>
       </div>
 
-      <div className="flex items-center gap-2">
-        <button type="button" className="rounded border px-2 py-1 text-sm disabled:opacity-50" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Prev</button>
-        <span className="text-sm">Page {page}</span>
-        <button type="button" className="rounded border px-2 py-1 text-sm" onClick={() => setPage((p) => p + 1)}>Next</button>
-      </div>
     </main>
   );
 }
