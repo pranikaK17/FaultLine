@@ -12,14 +12,7 @@ const navGroups = [
       { href: "/alerts", label: "Alert Queue" },
       { href: "/transactions", label: "Transactions" },
     ],
-  },
-  {
-    title: "Compliance",
-    items: [
-      { href: "/compliance", label: "Filing Queue" },
-      { href: "/compliance/history", label: "Compliance History" },
-      { href: "/alerts/ALT-2847", label: "Alert Detail" },
-    ],
+
   },
   {
     title: "Intelligence",

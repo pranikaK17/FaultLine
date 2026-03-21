@@ -18,8 +18,8 @@ body {
     Helvetica,
     Arial,
     sans-serif;
-  background: radial-gradient(circle at 80% 10%, #1f3354 0%, #111e33 36%, #0a1425 100%);
-  color: #d4e2ff;
+  background: #F5EFEB; /* Beige */
+  color: #2F4156; /* Navy */
 }
 
 a {
@@ -34,15 +34,17 @@ a {
 }
 
 .sidebar {
-  border-right: 1px solid #263a58;
-  background: #111f34cc;
+  border-right: 1px solid #C8D9E6; /* Sky Blue */
+  background: #2F4156; /* Navy */
   padding: 1.1rem;
+  color: #FFFFFF; /* White */
 }
 
 .brand {
   font-weight: 700;
   font-size: 1.5rem;
   margin-bottom: 1.2rem;
+  color: #FFFFFF; /* White */
 }
 
 .nav-group {
@@ -50,7 +52,7 @@ a {
 }
 
 .nav-title {
-  color: #89a8d6;
+  color: #C8D9E6; /* Sky Blue */
   font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -61,14 +63,15 @@ a {
   display: block;
   padding: 0.55rem 0.7rem;
   border-radius: 10px;
-  color: #b7c8e6;
+  color: #C8D9E6; /* Sky Blue */
   margin-bottom: 0.3rem;
+  transition: all 0.2s ease;
 }
 
 .nav-item:hover,
 .nav-item.active {
-  background: #1b2f4d;
-  color: #f2f7ff;
+  background: #567C8D; /* Teal */
+  color: #FFFFFF; /* White */
 }
 
 .main {
@@ -85,15 +88,17 @@ a {
 .title {
   font-size: 1.2rem;
   font-weight: 600;
+  color: #2F4156; /* Navy */
 }
 
 .chip {
-  border: 1px solid #2e4b71;
-  background: #182c49;
+  border: 1px solid #567C8D; /* Teal */
+  background: #C8D9E6; /* Sky Blue */
   border-radius: 999px;
   padding: 0.2rem 0.6rem;
-  color: #9ac6ff;
+  color: #2F4156; /* Navy */
   font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .grid-4 {
@@ -115,26 +120,29 @@ a {
 }
 
 .card {
-  background: linear-gradient(180deg, #162841 0%, #111f34 100%);
-  border: 1px solid #263a58;
+  background: #FFFFFF; /* White */
+  border: 1px solid #C8D9E6; /* Sky Blue */
   border-radius: 14px;
   padding: 0.85rem;
+  box-shadow: 0 4px 6px rgba(47, 65, 86, 0.05); /* Soft Navy shadow */
 }
 
 .metric {
   font-size: 1.55rem;
   font-weight: 700;
   margin-top: 0.4rem;
+  color: #2F4156; /* Navy */
 }
 
 .muted {
-  color: #88a4cc;
+  color: #567C8D; /* Teal */
   font-size: 0.85rem;
 }
 
 .section-title {
   font-size: 0.95rem;
   font-weight: 600;
+  color: #2F4156; /* Navy */
 }
 
 .bars {
@@ -148,7 +156,8 @@ a {
 .bar {
   flex: 1;
   border-radius: 5px 5px 0 0;
-  background: #2d527e;
+  background: #567C8D; /* Teal */
+  min-height: 4px; /* Ensure visible even if 0 */
 }
 
 .queue-row {
@@ -156,40 +165,45 @@ a {
   grid-template-columns: 1fr auto;
   gap: 0.6rem;
   align-items: center;
-  border-top: 1px solid #233855;
+  border-top: 1px solid #C8D9E6; /* Sky Blue */
   padding: 0.8rem 0;
 }
 
 .btn {
   border: none;
-  background: linear-gradient(90deg, #ec6f62, #d94e42);
-  color: #fff;
+  background: #567C8D; /* Teal */
+  color: #FFFFFF; /* White */
   border-radius: 10px;
   font-weight: 600;
   padding: 0.5rem 0.8rem;
   cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.btn:hover {
+  opacity: 0.9;
 }
 
 .btn.secondary {
-  background: #2b4568;
+  background: #2F4156; /* Navy */
 }
 
 .btn.success {
-  background: #386f54;
+  background: #567C8D; /* Teal */
 }
 
 .kpi {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  border-top: 1px solid #233855;
+  border-top: 1px solid #C8D9E6; /* Sky Blue */
   padding: 0.5rem 0;
 }
 
 .progress {
   height: 10px;
   border-radius: 999px;
-  background: #223758;
+  background: #C8D9E6; /* Sky Blue */
   overflow: hidden;
 }
 
@@ -197,7 +211,7 @@ a {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #e85f56, #f2bf59);
+  background: #567C8D; /* Teal */
 }
 
 @media (max-width: 1024px) {

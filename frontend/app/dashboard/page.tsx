@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import CategoryDonut from "@/components/charts/CategoryDonut";
 import RiskDistribution from "@/components/charts/RiskDistribution";
 import { useAlerts } from "@/hooks/useAlerts";
 import { useWebSocket } from "@/hooks/useWebSocket";
@@ -68,15 +67,6 @@ export default function DashboardPage() {
     return Object.entries(buckets).map(([bucket, count]) => ({ bucket, count }));
   }, [recentTx]);
 
-  const donutData = useMemo(() => {
-    const byType = new Map<string, number>();
-    for (const t of recentTx) {
-      byType.set(t.tx_type.toLowerCase(), (byType.get(t.tx_type.toLowerCase()) ?? 0) + 1);
-    }
-    const entries = Array.from(byType.entries()).map(([name, value]) => ({ name, value }));
-    return entries.length ? entries : [{ name: "none", value: 1 }];
-  }, [recentTx]);
-
   return (
     <>
       <div className="grid-4">
@@ -102,14 +92,10 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      <div className="grid-2" style={{ marginTop: "0.75rem" }}>
+      <div style={{ marginTop: "0.75rem" }}>
         <section className="card">
           <div className="section-title">Risk Distribution</div>
           <RiskDistribution data={chartData} />
-        </section>
-        <section className="card">
-          <div className="section-title">Alert Categories</div>
-          <CategoryDonut data={donutData} />
         </section>
       </div>
 
