@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
+from api.deps import require_analyst
 
 router = APIRouter()
 
@@ -10,7 +11,7 @@ def _backend_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-@router.get("/stats")
+@router.get("/stats", dependencies=[Depends(require_analyst)])
 async def stats():
     stats_path = _backend_root() / "models" / "stats.json"
     if stats_path.exists():
@@ -27,7 +28,7 @@ async def stats():
     }
 
 
-@router.get("/features")
+@router.get("/features", dependencies=[Depends(require_analyst)])
 async def features(request: Request):
     scorer = getattr(request.app.state, "scorer", None)
     if not scorer or scorer.xgb is None:
@@ -42,7 +43,7 @@ async def features(request: Request):
     return {"features": ranking[:20]}
 
 
-@router.get("/versions")
+@router.get("/versions", dependencies=[Depends(require_analyst)])
 async def versions(request: Request):
     scorer = getattr(request.app.state, "scorer", None)
     version = scorer.model_version if scorer else "unavailable"

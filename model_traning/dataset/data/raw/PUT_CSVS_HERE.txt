@@ -1,0 +1,12 @@
+# Place the 4 Kaggle CSVs here manually with these exact names:
+#
+#   neft_bankwise_monthly.csv   — RBI NEFT Bankwise Monthly 2008-2020
+#   upi_transactions_2023.csv   — UPI Transactions 2023
+#   baf_base.csv                — Bank Account Fraud NeurIPS 2022 (Base.csv renamed)
+#   creditcard.csv              — ULB Credit Card Fraud (evaluation only)
+#
+# Download commands:
+#   kaggle datasets download -d jeshanis/the-reserve-bank-of-india-neft-payment-dataset
+#   kaggle datasets download -d bijitda/upi-transactions-dataset
+#   kaggle datasets download -d sgpjesus/bank-account-fraud-dataset-neurips-2022
+#   kaggle datasets download -d mlg-ulb/creditcardfraud
