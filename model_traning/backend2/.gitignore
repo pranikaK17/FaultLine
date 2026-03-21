@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+venv/
+.venv/
+
+# Large binary model files — share via S3, not git
+backend/models/*.pkl
+
+# Raw data CSVs — too large for git, download via kaggle CLI
+data/raw/*.csv
+
+# Generated baseline JSONs — regenerate by running build_baselines.py
+data/baselines/*.json
+
+# OS
+.DS_Store
+Thumbs.db
