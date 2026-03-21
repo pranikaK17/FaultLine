@@ -17,6 +17,12 @@ type StreamItem = {
   time: string;
 };
 
+const FALLBACK_STREAM: StreamItem[] = [
+  { tx_id: "UPI-01817", amount: 10546, type: "UPI", score: 82, level: "critical", time: "18:10" },
+  { tx_id: "NEFT-19221", amount: 7019, type: "NEFT", score: 61, level: "high", time: "18:09" },
+  { tx_id: "IMPS-11920", amount: 2845, type: "IMPS", score: 37, level: "medium", time: "18:08" },
+];
+
 export default function DashboardPage() {
   const wsUrl = `${process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8000"}/transactions/stream`;
   const { lastMessage, isConnected } = useWebSocket(wsUrl);
@@ -25,19 +31,13 @@ export default function DashboardPage() {
     queryFn: getModelStats,
   });
 
-  const fallbackStream: StreamItem[] = [
-    { tx_id: "UPI-01817", amount: 10546, type: "UPI", score: 82, level: "critical", time: "18:10" },
-    { tx_id: "NEFT-19221", amount: 7019, type: "NEFT", score: 61, level: "high", time: "18:09" },
-    { tx_id: "IMPS-11920", amount: 2845, type: "IMPS", score: 37, level: "medium", time: "18:08" },
-  ];
-
   const stream = useMemo(() => {
-    if (!lastMessage) return fallbackStream;
+    if (!lastMessage) return FALLBACK_STREAM;
     try {
       const parsed = JSON.parse(lastMessage) as StreamItem;
-      return [parsed, ...fallbackStream].slice(0, 12);
+      return [parsed, ...FALLBACK_STREAM].slice(0, 12);
     } catch {
-      return fallbackStream;
+      return FALLBACK_STREAM;
     }
   }, [lastMessage]);
 

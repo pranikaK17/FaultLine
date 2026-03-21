@@ -141,7 +141,7 @@ a {
   display: flex;
   gap: 0.3rem;
   margin-top: 0.65rem;
-  align-items: end;
+  align-items: flex-end;
   min-height: 68px;
 }
 
