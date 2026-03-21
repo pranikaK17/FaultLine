@@ -1,0 +1,53 @@
+# Web framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.0
+pydantic-settings==2.5.2
+
+# Database
+asyncpg==0.30.0
+sqlalchemy[asyncio]==2.0.35
+alembic==1.13.3
+redis[hiredis]==5.1.1
+
+# Kafka
+confluent-kafka==2.5.3
+
+# ML
+scikit-learn==1.5.2
+xgboost==2.1.1
+numpy==2.1.1
+pandas==2.2.3
+imbalanced-learn==0.12.3
+joblib==1.4.2
+scipy==1.14.1
+
+# Graph
+networkx==3.3
+neo4j==5.25.0
+
+# Feature engineering
+holidays==0.57
+pyarrow==17.0.0
+
+# Auth
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Async tasks
+celery[redis]==5.4.0
+
+# HTTP (FIU-IND API calls)
+httpx==0.27.2
+
+# Logging
+structlog==24.4.0
+
+# Testing
+pytest==8.3.3
+pytest-asyncio==0.24.0
+pytest-cov==5.0.0
+
+# Dev
+python-dotenv==1.0.1
+dvc==3.55.2

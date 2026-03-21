@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Models (large binary files — tracked with DVC)
+backend/models/*.pkl
+backend/models/*.joblib
+
+# Data (download from Kaggle — see data/README.md)
+data/raw/*.csv
+data/processed/*.csv
+data/processed/*.parquet
+
+# Env
+.env
+.env.local
+backend/.env
+
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
