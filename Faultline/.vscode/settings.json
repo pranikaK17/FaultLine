@@ -1,8 +1,0 @@
-{
-    "python.defaultInterpreterPath": "/Users/tanvitiwari/hello/Faultline/.venv/bin/python",
-    "python.interpreterPath": "/Users/tanvitiwari/hello/Faultline/.venv/bin/python",
-    "python.analysis.extraPaths": [
-        "/Users/tanvitiwari/hello/Faultline",
-        "/Users/tanvitiwari/hello/Faultline/backend"
-    ]
-}

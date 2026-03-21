@@ -1,0 +1,278 @@
+# backend/training/train.py
+# ─────────────────────────────────────────────────────────────
+# FaultLine — Step 2: Train Isolation Forest + XGBoost
+#
+# Run AFTER build_baselines.py.
+# Reads:
+#   data/raw/baf_base.csv
+#   data/baselines/bank_baselines.json
+#   data/baselines/upi_category_baselines.json
+# Writes:
+#   backend/models/isolation_forest.pkl
+#   backend/models/xgboost_fraud.pkl
+#   backend/models/scaler.pkl
+#   backend/models/feature_names.json
+#
+# Tell Person B when .pkl files are ready.
+# ─────────────────────────────────────────────────────────────
+
+import pandas as pd
+import numpy as np
+import json, joblib
+from pathlib import Path
+from sklearn.ensemble import IsolationForest
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import train_test_split
+from xgboost import XGBClassifier
+from imblearn.over_sampling import SMOTE
+
+# ── Exact 56-feature list — ORDER IS LOCKED ──────────────────
+# Person B's scorer depends on this exact order.
+# Never reorder, rename, or remove. Add only at the end.
+FEATURE_NAMES = [
+    # NEFT bank-level (6)
+    "bank_outward_vol_zscore",
+    "bank_outward_val_zscore",
+    "bank_inward_outward_ratio",
+    "bank_seasonal_adjusted_vol",
+    "bank_type_risk_tier",
+    "is_demonetisation_window",
+    # UPI category-level (10)
+    "category_amount_percentile",
+    "balance_withdrawal_ratio",
+    "category_hour_risk",
+    "category_day_risk",
+    "velocity_vs_category_baseline",
+    "deposit_velocity_anomaly",
+    "balance_trajectory_7d",
+    "note_scam_keyword_score",
+    "month_end_utility_flag",
+    "is_duplicate_ref",
+    # Amount (5)
+    "log_amount",
+    "amount_vs_account_30d_avg",
+    "amount_vs_account_90d_avg",
+    "is_round_number",
+    "amount_account_percentile",
+    # Velocity (7)
+    "tx_count_1h",
+    "tx_count_6h",
+    "tx_count_24h",
+    "tx_count_7d",
+    "amount_sum_1h",
+    "unique_recipients_24h",
+    "velocity_acceleration",
+    # Time (9)
+    "hour_sin",
+    "hour_cos",
+    "day_of_week_sin",
+    "day_of_week_cos",
+    "is_weekend",
+    "is_public_holiday_india",
+    "month_sin",
+    "month_cos",
+    "is_fy_end_month",
+    # Account (4)
+    "account_age_days",
+    "avg_monthly_balance_log",
+    "is_new_account_flag",
+    "inactive_reactivated_flag",
+    # Recipient (5)
+    "recipient_is_known",
+    "recipient_bank_risk_tier",
+    "is_first_tx_to_recipient",
+    "ifsc_risk_score",
+    "recipient_account_age_days_log",
+    # Cybersecurity (6)
+    "device_age_days_log",
+    "is_known_device",
+    "vpn_or_tor_detected",
+    "ip_country_risk",
+    "geo_velocity_kmh_log",
+    "session_age_minutes_log",
+    # Graph (4)
+    "recipient_centrality",
+    "recipient_mule_score",
+    "loop_detected",
+    "community_risk_score",
+]
+
+assert len(FEATURE_NAMES) == 56, f"Expected 56 features, got {len(FEATURE_NAMES)}"
+
+
+# ── Feature engineering ───────────────────────────────────────
+# BAF dataset does not have all columns.
+# Missing columns get safe defaults (0 or sensible proxies).
+# The output DataFrame always has exactly 56 columns in order.
+def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
+    out = pd.DataFrame(index=df.index)
+    idx = df.index
+
+    def col(name, default=0):
+        """Return series from df if exists, else fill with default."""
+        return df[name].fillna(default) if name in df.columns \
+               else pd.Series(default, index=idx)
+
+    # ── NEFT bank-level (6) — BAF has no bank baseline data ──
+    out["bank_outward_vol_zscore"]    = 0.0
+    out["bank_outward_val_zscore"]    = 0.0
+    out["bank_inward_outward_ratio"]  = 1.0
+    out["bank_seasonal_adjusted_vol"] = 1.0
+    out["bank_type_risk_tier"]        = 1    # default Private
+    out["is_demonetisation_window"]   = 0
+
+    # ── UPI category-level (10) ───────────────────────────────
+    intended = col("intended_balcon_amount", 1000).clip(lower=0)
+    balance  = col("proposed_credit_limit",  50000).clip(lower=1)
+    out["category_amount_percentile"]    = 0.5
+    out["balance_withdrawal_ratio"]      = (intended / balance).clip(upper=1.0)
+    out["category_hour_risk"]            = 0.5
+    out["category_day_risk"]             = 0.5
+    out["velocity_vs_category_baseline"] = col("velocity_6h", 1.0) / 6.0
+    out["deposit_velocity_anomaly"]      = 0
+    out["balance_trajectory_7d"]         = 0.0
+    out["note_scam_keyword_score"]       = 0
+    out["month_end_utility_flag"]        = 0
+    out["is_duplicate_ref"]              = 0
+
+    # ── Amount (5) ────────────────────────────────────────────
+    amt = col("intended_balcon_amount", 1000).clip(lower=0)
+    out["log_amount"]                = np.log1p(amt)
+    out["amount_vs_account_30d_avg"] = 1.0
+    out["amount_vs_account_90d_avg"] = 1.0
+    out["is_round_number"]           = ((amt % 1000 == 0) & (amt >= 10000)).astype(int)
+    out["amount_account_percentile"] = 0.5
+
+    # ── Velocity (7) — BAF has velocity_6h, velocity_24h, velocity_4w ──
+    v6h  = col("velocity_6h",  1.0)
+    v24h = col("velocity_24h", 1.0)
+    v4w  = col("velocity_4w",  7.0)
+    out["tx_count_1h"]           = v6h / 6.0
+    out["tx_count_6h"]           = v6h
+    out["tx_count_24h"]          = v24h
+    out["tx_count_7d"]           = v4w / 4.0
+    out["amount_sum_1h"]         = np.log1p(amt / 24.0)
+    out["unique_recipients_24h"] = v24h
+    out["velocity_acceleration"] = (out["tx_count_1h"] * 24) / v24h.clip(lower=1)
+
+    # ── Time (9) — BAF has month, no hour/dow ─────────────────
+    m   = col("month", 6)
+    h   = pd.Series(12, index=idx)    # no hour in BAF — midday default
+    dow = pd.Series(2,  index=idx)    # no day in BAF — Wednesday default
+    out["hour_sin"]              = np.sin(2 * np.pi * h   / 24)
+    out["hour_cos"]              = np.cos(2 * np.pi * h   / 24)
+    out["day_of_week_sin"]       = np.sin(2 * np.pi * dow / 7)
+    out["day_of_week_cos"]       = np.cos(2 * np.pi * dow / 7)
+    out["is_weekend"]            = (dow >= 5).astype(int)
+    out["is_public_holiday_india"] = 0
+    out["month_sin"]             = np.sin(2 * np.pi * m / 12)
+    out["month_cos"]             = np.cos(2 * np.pi * m / 12)
+    out["is_fy_end_month"]       = m.isin([1, 2, 3]).astype(int)
+
+    # ── Account (4) — BAF has bank_months_count, proposed_credit_limit ──
+    months = col("bank_months_count", 12)
+    out["account_age_days"]        = months * 30
+    out["avg_monthly_balance_log"] = np.log1p(col("proposed_credit_limit", 50000))
+    out["is_new_account_flag"]     = (out["account_age_days"] < 90).astype(int)
+    out["inactive_reactivated_flag"] = 0
+
+    # ── Recipient (5) ─────────────────────────────────────────
+    out["recipient_is_known"]            = 1
+    out["recipient_bank_risk_tier"]      = 1
+    out["is_first_tx_to_recipient"]      = 0
+    out["ifsc_risk_score"]               = 0.5
+    out["recipient_account_age_days_log"]= np.log1p(365)
+
+    # ── Cybersecurity (6) — BAF has foreign_request, session_length_in_minutes ──
+    foreign = col("foreign_request", 0)
+    session = col("session_length_in_minutes", 10)
+    out["device_age_days_log"]     = np.log1p(col("device_distinct_emails_8w", 1) * 30)
+    out["is_known_device"]         = 1
+    out["vpn_or_tor_detected"]     = foreign.astype(int)
+    out["ip_country_risk"]         = foreign.astype(float)
+    out["geo_velocity_kmh_log"]    = 0.0
+    out["session_age_minutes_log"] = np.log1p(session)
+
+    # ── Graph (4) — not in BAF ────────────────────────────────
+    out["recipient_centrality"] = 0.0
+    out["recipient_mule_score"] = 0.0
+    out["loop_detected"]        = 0
+    out["community_risk_score"] = 0.0
+
+    return out[FEATURE_NAMES].fillna(0).astype(float)
+
+
+# ── Main training routine ─────────────────────────────────────
+def run():
+    Path("backend/models").mkdir(parents=True, exist_ok=True)
+
+    # ── 1. Load BAF ───────────────────────────────────────────
+    print("[1/6] Loading BAF dataset...")
+    baf = pd.read_csv("data/raw/baf_base.csv")
+    print(f"      {len(baf):,} rows | fraud rate: {baf['fraud_bool'].mean():.3%}")
+
+    # ── 2. Feature engineering ────────────────────────────────
+    print("[2/6] Engineering 56 features...")
+    X = engineer_features(baf)
+    y = baf["fraud_bool"].astype(int)
+    print(f"      Feature matrix shape: {X.shape}")
+
+    # ── 3. Train / test split — stratified ────────────────────
+    print("[3/6] Splitting 80/20 stratified...")
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.20, random_state=42, stratify=y
+    )
+
+    scaler    = StandardScaler()
+    X_train_s = scaler.fit_transform(X_train)
+    X_test_s  = scaler.transform(X_test)
+
+    # ── 4. Isolation Forest (normal rows only) ────────────────
+    print("[4/6] Training Isolation Forest on normal transactions only...")
+    X_normal = X_train_s[y_train == 0]
+    iso = IsolationForest(
+        n_estimators=200,
+        contamination=0.01,
+        random_state=42,
+        n_jobs=-1,
+    )
+    iso.fit(X_normal)
+    print(f"      Trained on {len(X_normal):,} normal rows.")
+
+    # ── 5. SMOTE + XGBoost ────────────────────────────────────
+    print("[5/6] SMOTE balancing then XGBoost...")
+    sm          = SMOTE(random_state=42, k_neighbors=5)
+    X_bal, y_bal = sm.fit_resample(X_train_s, y_train)
+    print(f"      After SMOTE — fraud: {y_bal.sum():,} | normal: {(y_bal==0).sum():,}")
+
+    xgb = XGBClassifier(
+        n_estimators=500,
+        max_depth=7,
+        learning_rate=0.05,
+        scale_pos_weight=99,
+        eval_metric="aucpr",
+        early_stopping_rounds=50,
+        tree_method="hist",
+        random_state=42,
+        n_jobs=-1,
+    )
+    xgb.fit(
+        X_bal, y_bal,
+        eval_set=[(X_test_s, y_test)],
+        verbose=50,
+    )
+
+    # ── 6. Save artifacts ─────────────────────────────────────
+    print("[6/6] Saving model artifacts...")
+    joblib.dump(iso,    "backend/models/isolation_forest.pkl")
+    joblib.dump(xgb,    "backend/models/xgboost_fraud.pkl")
+    joblib.dump(scaler, "backend/models/scaler.pkl")
+    with open("backend/models/feature_names.json", "w") as f:
+        json.dump(FEATURE_NAMES, f, indent=2)
+
+    print("\nAll artifacts saved to backend/models/")
+    print("Run evaluate.py next, then notify Person B.")
+
+
+if __name__ == "__main__":
+    run()
