@@ -4,7 +4,7 @@
 > The only real-time fraud detection system for Indian banks that first eliminates what is obviously normal — then focuses every ounce of compute on the transactions that actually need scrutiny.
 
 
-<img width="1424" height="468" alt="Screenshot 2026-03-22 at 4 13 43 AM" src="https://github.com/user-attachments/assets/0bf2ad9c-b04b-4dce-978a-1887d48e30bf" />
+
 
 ---
 
